@@ -40,7 +40,7 @@
   const STATUS: Record<Block['status'], string> = { planned: 'offen', draft: 'Entwurf', active: 'aktiv' };
 
   function createMacro() {
-    if (data?.macro && !confirm('Der bestehende Plan wird ersetzt. Fortfahren?')) return;
+    if (data?.macro && !confirm('Bestätigte Blöcke bleiben erhalten, alle folgenden werden neu geplant. Fortfahren?')) return;
     planStore.run(() => planApi.createMacro(macroFeedback.trim() || null));
     macroFeedback = '';
   }
@@ -136,6 +136,7 @@
 
   <details class="block redo">
     <summary class="muted">Makroplan neu erstellen</summary>
+    <p class="muted small">Zum Beispiel nach einer Zieländerung. Bestätigte Blöcke bleiben erhalten.</p>
     <label class="field">
       Anmerkungen (optional)
       <textarea bind:value={macroFeedback}></textarea>

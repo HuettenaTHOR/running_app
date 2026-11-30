@@ -2,11 +2,11 @@ def test_seeded_profiles_and_goal(client):
     names = [a["name"] for a in client.get("/api/athletes").json()]
     assert names == ["Frederik", "Hannah"]
     g = client.get("/api/goal").json()
-    assert g["race_date"] == "2027-10-03" and g["target_time_s"] == 7800
+    assert g["name"] == "Mein Laufziel" and g["distance_m"] == 10000
 
 
 def test_update_goal(client):
-    body = {"name": "HM Köln", "race_date": "2027-10-03", "distance_m": 21097, "target_time_s": 7500}
+    body = {"name": "Testlauf", "race_date": "2027-10-03", "distance_m": 21097, "target_time_s": 7500}
     assert client.put("/api/goal", json=body).json()["target_time_s"] == 7500
     assert client.get("/api/goal").json()["target_time_s"] == 7500
 

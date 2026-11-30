@@ -107,12 +107,25 @@ Grundsätze:
 Schreibstil: Deutsch, sachlich, knapp. Keine Floskeln, keine Emojis, keine Motivationssprüche."""
 
 
-def _macro_prompt(ctx: dict, start: date, feedback: str | None) -> str:
+def _macro_prompt(ctx: dict, start: date, kept: list[Block], feedback: str | None) -> str:
     race = ctx["goal"]["race_date"]
     parts = [
         "Kontext (JSON):",
         json.dumps(ctx, ensure_ascii=False, indent=1),
         "",
+    ]
+    if kept:
+        done = [
+            {"name": b.name, "start": b.start_date.isoformat(), "end": b.end_date.isoformat(), "focus": b.focus}
+            for b in kept
+        ]
+        parts += [
+            "Bereits bestätigte Blöcke, die unverändert bleiben (JSON):",
+            json.dumps(done, ensure_ascii=False),
+            "Der neue Plan schließt direkt daran an; das Ziel kann sich seitdem geändert haben.",
+            "",
+        ]
+    parts += [
         f"Aufgabe: Erstelle den Makroplan vom {start.isoformat()} bis zum Wettkampftag {race}.",
         "- Teile den Zeitraum lückenlos in aufeinanderfolgende Blöcke, meist 4-6 Wochen. Blöcke beginnen montags und enden sonntags; der erste beginnt am Startdatum, der letzte endet am Wettkampftag.",
         "- Pro Block: kurzer Name, Fokus in einem Satz, 2-4 messbare Leistungsziele (z. B. 'Langer Lauf 16 km in Z2', '10-km-Test unter 58:00'), geplanter gemeinsamer Laufumfang pro Woche zu Beginn und am Ende des Blocks in km.",
@@ -292,13 +305,30 @@ def _normalize_blocks(out: list[MacroBlockOut], start: date, race: date) -> list
     return blocks
 
 
+def _kept_blocks(s: Session) -> list[Block]:
+    """Bestätigte Blöcke vom Anfang des aktuellen Plans: bleiben bei einer Neuplanung erhalten."""
+    macro = s.scalars(select(MacroPlan).where(MacroPlan.is_current)).first()
+    if not macro:
+        return []
+    kept = []
+    for b in s.scalars(select(Block).where(Block.macro_plan_id == macro.id).order_by(Block.idx)).all():
+        if b.status != "active":
+            break
+        kept.append(b)
+    return kept
+
+
 def generate_macro(s: Session, today: date, feedback: str | None = None, llm: LLM = call_claude) -> MacroPlan:
+    """Neuer Makroplan. Bestätigte Blöcke bleiben erhalten, geplant wird ab dem Ende des letzten."""
     ctx = _context(s, today)
+    kept = _kept_blocks(s)
     start = plan_start(today)
+    if kept:
+        start = max(start, kept[-1].end_date + timedelta(days=1))
     race = date.fromisoformat(ctx["goal"]["race_date"])
     if race < start + timedelta(weeks=2):
         raise PlanningError("Wettkampf liegt zu nah für einen Makroplan")
-    out, model = llm(SYSTEM, _macro_prompt(ctx, start, feedback), MacroPlanOut)
+    out, model = llm(SYSTEM, _macro_prompt(ctx, start, kept, feedback), MacroPlanOut)
     blocks = _normalize_blocks(out.blocks, start, race)
 
     goal = s.scalars(select(Goal).where(Goal.is_active)).first()
@@ -307,7 +337,10 @@ def generate_macro(s: Session, today: date, feedback: str | None = None, llm: LL
     macro = MacroPlan(goal_id=goal.id, created_at=datetime.now(UTC), model=model, summary=out.summary)
     s.add(macro)
     s.flush()
-    for i, b in enumerate(blocks):
+    for i, b in enumerate(kept):
+        b.macro_plan_id = macro.id
+        b.idx = i
+    for i, b in enumerate(blocks, start=len(kept)):
         s.add(
             Block(
                 macro_plan_id=macro.id,
@@ -461,9 +494,12 @@ def macro_job(engine: Engine, feedback: str | None, llm: LLM = call_claude) -> C
         today = date.today()
         with Session(engine) as s:
             macro = generate_macro(s, today, feedback, llm)
-            first = s.scalars(select(Block).where(Block.macro_plan_id == macro.id, Block.idx == 0)).one()
-            job.label = "Plane Block 1"
-            generate_block(s, first.id, today, None, llm)
+            blocks = s.scalars(select(Block).where(Block.macro_plan_id == macro.id).order_by(Block.idx)).all()
+            # Läuft noch ein bestätigter Block, plant auto_plan den nächsten rechtzeitig vor dessen Ende
+            if not any(b.status == "active" for b in blocks):
+                first = blocks[0]
+                job.label = f"Plane Block {first.idx + 1}"
+                generate_block(s, first.id, today, None, llm)
 
     return fn
 

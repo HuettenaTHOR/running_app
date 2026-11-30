@@ -30,7 +30,7 @@ Stand: 2026-11-30
 
 ### 3.1 Ziel (Goal)
 - Ein aktives **Team-Ziel**: Name, Datum, Distanz, Zielzeit. Konfigurierbar.
-- Aktuell: **Halbmarathon Köln, 03.10.2027, Zielzeit < 2:10:00** (für beide).
+- Eigentliches Ziel: **Halbmarathon Köln, 03.10.2027, Zielzeit < 2:10:00** (für beide). Hannah bekommt den Lauf zum Geburtstag (Dezember 2026); bis dahin steht in der App ein Platzhalterziel ohne Hinweis auf den Halbmarathon. Danach wird das echte Ziel gesetzt und der Makroplan neu erstellt.
 - Im Datenmodell sind mehrere Ziele möglich, aktiv ist immer nur eins.
 
 ### 3.2 Verfügbarkeit (Einstellungen)
@@ -59,6 +59,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 
 ### 4.1 Makroplaner (Opus)
 - **Auslöser:** Anlegen bzw. Ändern des Ziels; auf Wunsch; wenn ein Block klar verfehlt oder übertroffen wurde (Vorschlag, nicht automatisch).
+- Bei einer Neuerstellung bleiben bestätigte Blöcke erhalten; der neue Plan beginnt nach dem letzten bestätigten Block.
 - **Input:** Ziel, Verfügbarkeit, pro Person eine Zusammenfassung der **letzten 6 Monate** aus Strava (Wochenumfang, längster Lauf, Pace @ Zone 2, Best Efforts, andere Sportarten als Belastung), Freitext zu Einschränkungen.
 - **Output (JSON):** Liste der Blöcke mit Start/Ende, Fokus, Leistungszielen, Kurzbegründung.
 

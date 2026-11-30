@@ -8,26 +8,26 @@ from app import planner
 from app.analysis import athlete_summary, hr_range, weighted_median, zone_speed_samples
 from app.api import plan as plan_api
 from app.main import app
-from app.models import Activity, Athlete, AvailabilitySlot, Block, MacroPlan, SessionTarget, TrainingSession
+from app.models import Activity, Athlete, AvailabilitySlot, Block, Goal, MacroPlan, SessionTarget, TrainingSession
 from app.strava import pack_streams
 
 TODAY = date(2026, 11, 30)  # Montag
 RACE = date(2027, 10, 3)
 
 
-def macro_out(**over):
+def macro_out(start=TODAY, n=7, **over):
     blocks = [
         planner.MacroBlockOut(
             name=f"Block {i + 1}",
             # absichtlich unsaubere Grenzen: werden normalisiert
-            start_date=TODAY + timedelta(weeks=6 * i, days=1),
-            end_date=TODAY + timedelta(weeks=6 * (i + 1), days=-1),
+            start_date=start + timedelta(weeks=6 * i, days=1),
+            end_date=start + timedelta(weeks=6 * (i + 1), days=-1),
             focus="Grundlage",
             objectives=["Langer Lauf 12 km in Z2"],
             weekly_km_start=20,
             weekly_km_end=26,
         )
-        for i in range(7)
+        for i in range(n)
     ]
     return planner.MacroPlanOut(summary="Aufbau in sieben Blöcken.", **({"blocks": blocks} | over))
 
@@ -76,9 +76,18 @@ class FakeLLM:
     def __call__(self, system, user, output):
         self.calls.append((output, user))
         if output is planner.MacroPlanOut:
-            return macro_out(), "claude-test"
+            start = date.fromisoformat(user.split("Makroplan vom ")[1][:10])
+            return macro_out(start, n=(RACE - start).days // 42), "claude-test"
         start = date.fromisoformat(user.split("vom ")[-1].split(" bis")[0])
         return block_out(start, self.block_sessions), "claude-test"
+
+
+@pytest.fixture(autouse=True)
+def goal(engine):
+    with Session(engine) as s:
+        g = s.scalars(select(Goal)).one()
+        g.race_date, g.distance_m, g.target_time_s = RACE, 21097, 7800
+        s.commit()
 
 
 @pytest.fixture
@@ -267,3 +276,35 @@ def test_plan_api_reports_errors(client):
         assert "Trainingszeiten" in client.get("/api/plan").json()["job"]["error"]
     finally:
         app.dependency_overrides.pop(plan_api.get_llm, None)
+
+
+def test_new_macro_keeps_confirmed_blocks(engine, slots):
+    llm = FakeLLM()
+    with Session(engine) as s:
+        first = planner.generate_macro(s, TODAY, llm=llm)
+        b0 = s.scalars(select(Block).where(Block.macro_plan_id == first.id, Block.idx == 0)).one()
+        planner.generate_block(s, b0.id, TODAY, llm=llm)
+        b0.status = "active"
+        s.commit()
+
+        # Ziel wechselt (z. B. nach einer Überraschung), Plan wird neu erstellt
+        macro = planner.generate_macro(s, TODAY + timedelta(days=10), llm=llm)
+        blocks = s.scalars(select(Block).where(Block.macro_plan_id == macro.id).order_by(Block.idx)).all()
+        assert blocks[0].id == b0.id and blocks[0].status == "active"
+        assert len(s.scalars(select(TrainingSession).where(TrainingSession.block_id == b0.id)).all()) == 3
+        assert blocks[1].start_date == b0.end_date + timedelta(days=1)
+        assert [b.idx for b in blocks] == list(range(len(blocks)))
+        assert blocks[-1].end_date == RACE
+    assert "Bereits bestätigte Blöcke" in llm.calls[-1][1]
+
+
+def test_macro_job_skips_block_planning_while_block_active(engine, slots):
+    llm = FakeLLM()
+    with Session(engine) as s:
+        first = planner.generate_macro(s, TODAY, llm=llm)
+        b0 = s.scalars(select(Block).where(Block.macro_plan_id == first.id, Block.idx == 0)).one()
+        b0.status = "active"
+        s.commit()
+    planner.start_job("test", planner.macro_job(engine, None, llm), background=False)
+    assert planner.job.error is None
+    assert [c[0] for c in llm.calls[-1:]] == [planner.MacroPlanOut]

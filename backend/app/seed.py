@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
@@ -12,12 +12,14 @@ def seed(engine: Engine) -> None:
             s.add(Athlete(slug="frederik", name="Frederik"))
             s.add(Athlete(slug="hannah", name="Hannah"))
         if not s.scalars(select(Goal)).first():
+            # Platzhalter, das echte Ziel wird in den Einstellungen gesetzt
+            in_16_weeks = date.today() + timedelta(weeks=16)
             s.add(
                 Goal(
-                    name="Halbmarathon Köln",
-                    race_date=date(2027, 10, 3),
-                    distance_m=21097,
-                    target_time_s=2 * 3600 + 10 * 60,
+                    name="Mein Laufziel",
+                    race_date=in_16_weeks + timedelta(days=6 - in_16_weeks.weekday()),
+                    distance_m=10000,
+                    target_time_s=3600,
                 )
             )
         if not s.get(Preferences, 1):
