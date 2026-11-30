@@ -116,6 +116,11 @@ class TrainingSession(SQLModel, table=True):
     is_test: bool = False
     # None = gemeinsame Einheit, sonst Solo-Extra dieser Person
     athlete_id: int | None = Field(default=None, foreign_key="athlete.id")
+    # Google-Kalender
+    gcal_event_id: str | None = None
+    gcal_hash: str | None = None  # Hash des zuletzt geschriebenen Termins
+    gcal_date: date | None = None  # zuletzt in den Termin geschriebenes Datum (Echo-Erkennung)
+    gcal_removed: bool = False  # Termin im Kalender gelöscht -> nicht neu anlegen
 
 
 class SessionTarget(SQLModel, table=True):
@@ -137,3 +142,8 @@ class SessionResult(SQLModel, table=True):
     volume_pct: int | None = None  # Ist-Distanz bzw. -Dauer im Verhältnis zum Soll
     quality_pct: int | None = None  # Zeit im Zielbereich bzw. Belastungsanteil
     quality_label: str | None = None
+
+
+class KeyValue(SQLModel, table=True):
+    key: str = Field(primary_key=True)
+    value: str | None = None

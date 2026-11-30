@@ -26,16 +26,28 @@ def make_engine(url: str, **kwargs) -> Engine:
 engine = make_engine(settings.database_url)
 
 
-# Spalten, die aus bestehenden Datenbanken entfernt werden (SQLite >= 3.35)
+# Schemaänderungen an bestehenden Tabellen (create_all legt nur neue Tabellen an)
 DROPPED_COLUMNS = [("availabilityslot", "time"), ("trainingsession", "time")]
+ADDED_COLUMNS = [
+    ("trainingsession", "gcal_event_id", "VARCHAR"),
+    ("trainingsession", "gcal_hash", "VARCHAR"),
+    ("trainingsession", "gcal_date", "DATE"),
+    ("trainingsession", "gcal_removed", "BOOLEAN NOT NULL DEFAULT 0"),
+]
 
 
 def _migrate(eng: Engine) -> None:
     with eng.begin() as conn:
+
+        def columns(table: str) -> list[str]:
+            return [row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")]
+
         for table, column in DROPPED_COLUMNS:
-            cols = [row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")]
-            if column in cols:
+            if column in columns(table):
                 conn.exec_driver_sql(f"ALTER TABLE {table} DROP COLUMN {column}")
+        for table, column, ddl in ADDED_COLUMNS:
+            if column not in columns(table):
+                conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def init_db(eng: Engine = engine) -> None:

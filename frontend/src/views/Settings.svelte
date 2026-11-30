@@ -3,6 +3,7 @@
   import { formatDuration, parseDuration, WEEKDAYS } from '../lib/format';
   import { app } from '../lib/state.svelte';
   import StravaConnection from '../lib/StravaConnection.svelte';
+  import CalendarConnection from '../lib/CalendarConnection.svelte';
 
   type Status = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -179,6 +180,10 @@
     <button class="primary" onclick={saveTraining}>Speichern</button>
     {#if trainingStatus}<span class="status {trainingStatus.kind}">{trainingStatus.text}</span>{/if}
   </div>
+</section>
+
+<section class="block">
+  <CalendarConnection />
 </section>
 
 <section class="block">

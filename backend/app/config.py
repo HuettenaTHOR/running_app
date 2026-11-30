@@ -17,6 +17,10 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = ""
 
+    # Google-Kalender über ein Service-Konto, mit dem der Kalender geteilt ist
+    google_calendar_id: str = ""
+    google_service_account_file: str = "/data/google-service-account.json"
+
     def _own_strava_app(self, slug: str) -> tuple[str, str] | None:
         cid = getattr(self, f"strava_{slug}_client_id", "")
         secret = getattr(self, f"strava_{slug}_client_secret", "")

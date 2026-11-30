@@ -10,6 +10,8 @@ dependencies = [
     "httpx>=0.29.0",
     "apscheduler>=3.11.3",
     "anthropic>=2.14.0",
+    "google-auth>=2.63.1",
+    "requests>=2.34.2",
 ]
 
 [dependency-groups]

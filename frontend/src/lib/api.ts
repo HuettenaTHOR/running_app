@@ -189,3 +189,18 @@ export const plan = {
     request<Candidate[]>('GET', `/plan/sessions/${sessionId}/candidates/${athleteId}`),
   week: () => request<WeekSummary[]>('GET', '/plan/week'),
 };
+
+export type CalendarStatus = {
+  configured: boolean;
+  calendar_id_set: boolean;
+  service_account_email: string | null;
+  events: number;
+  sessions: number;
+  last_sync: string | null;
+  last_error: string | null;
+};
+
+export const calendar = {
+  status: () => request<CalendarStatus>('GET', '/calendar/status'),
+  sync: () => request<{ started: boolean }>('POST', '/calendar/sync'),
+};

@@ -112,14 +112,15 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 
 ## 7. Kalender-Sync (Google)
 
-- **Ein geteilter Google-Kalender „Lauftraining“**, OAuth einmalig über Frederiks Account, mit Hannah geteilt (Schreibrecht).
+- **Ein geteilter Google-Kalender „Lauftraining“** in Frederiks Google-Konto, geteilt mit Hannah und mit einem **Service-Konto** der App (jeweils „Änderungen an Terminen vornehmen“). Kein OAuth-Login: vermeidet Domainprüfung, Warnseiten und ablaufende Tokens.
+- Konfiguration: `GOOGLE_CALENDAR_ID` in `.env`, Schlüsseldatei unter `/data/google-service-account.json`.
 - Apple: Google-Konto in der iOS-Kalender-App hinzufügen, dann funktioniert dort auch das Verschieben in beide Richtungen.
-- **App → Kalender:** Ein ganztägiger Termin pro Einheit. Titel z. B. „Lauf: 10 km locker (Z2)“, Beschreibung mit Zielwerten pro Person und Struktur. Solo-Extras ebenfalls als Termin, mit Personenname im Titel.
-- **Kalender → App:** Polling (z. B. alle 15 min, inkrementell über `syncToken`).
-  - Termin verschoben → neues Datum der Einheit übernehmen.
-  - Termin gelöscht → Einheit `skipped`.
-- Ein neuer Blockentwurf erzeugt einen Termin „Neuen Trainingsblock bestätigen“.
-- **Hinweis:** Die Google-OAuth-App muss auf „In Produktion“ gestellt werden (unverifiziert reicht für den Eigengebrauch). Im Testmodus laufen Refresh-Tokens nach 7 Tagen ab.
+- **App → Kalender:** Ein ganztägiger Termin pro Einheit bestätigter Blöcke („Lauf: …“, Solo: „Lauf Frederik solo: …“), Beschreibung mit Struktur und Zielwerten pro Person. Keine Angaben zum Wettkampfziel. Aktualisiert wird nur bei geänderten Inhalten (Hash).
+- **Kalender → App:** alle 15 min inkrementell über `syncToken`, sofort nach Bestätigen eines Blocks bzw. Verschieben in der App.
+  - Termin verschoben → neues Datum der Einheit, Soll/Ist neu berechnet.
+  - Termin gelöscht → Einheit `skipped` für alle, die sie noch nicht gelaufen sind; wird nicht neu angelegt.
+  - Eigene Schreibvorgänge werden über das zuletzt geschriebene Datum erkannt und nicht als Verschiebung gewertet.
+- Ein neuer Blockentwurf wird in der App per Banner angezeigt (kein Kalendertermin).
 
 ## 8. UI
 

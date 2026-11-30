@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from .. import planner, results
+from .. import gcal, planner, results
 from ..analysis import hr_range
 from ..db import engine, get_session
 from ..models import Activity, Athlete, Block, MacroPlan, SessionResult, SessionTarget, TrainingSession
@@ -225,6 +225,7 @@ def confirm_block(block_id: int, s: Session = SessionDep):
     block.status = "active"
     s.commit()
     results.recompute(s)
+    gcal.sync_in_background(engine)
     return next(b for b in get_plan(s).blocks if b.id == block_id)
 
 
@@ -246,6 +247,7 @@ def move_session(session_id: int, body: MoveIn, s: Session = SessionDep):
     x.date = body.date
     s.commit()
     results.recompute(s)
+    gcal.sync_in_background(engine)
     return {"ok": True}
 
 
