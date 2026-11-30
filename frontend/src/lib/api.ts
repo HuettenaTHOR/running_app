@@ -204,3 +204,21 @@ export const calendar = {
   status: () => request<CalendarStatus>('GET', '/calendar/status'),
   sync: () => request<{ started: boolean }>('POST', '/calendar/sync'),
 };
+
+export type PlanChangeView = { id: number; summary: string; preview: string[]; status: 'proposed' | 'applied' | 'rejected' | 'superseded' };
+
+export type ChatMessage = {
+  id: number;
+  created_at: string;
+  athlete_id: number | null;
+  role: 'user' | 'assistant';
+  content: string;
+  change: PlanChangeView | null;
+};
+
+export const chat = {
+  history: () => request<ChatMessage[]>('GET', '/chat'),
+  send: (athleteId: number, text: string) => request<ChatMessage[]>('POST', '/chat', { athlete_id: athleteId, text }),
+  apply: (id: number) => request<PlanChangeView>('POST', `/chat/changes/${id}/apply`),
+  reject: (id: number) => request<PlanChangeView>('POST', `/chat/changes/${id}/reject`),
+};

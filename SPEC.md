@@ -69,13 +69,14 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 - **Output (JSON):** Einheiten mit Struktur, Ziel-HF-Zone, Pace-Zielen pro Person, Solo-Extras, Testlauf. Den HF-Bereich pro Person leitet der Code aus Zielzone und den individuellen Zonen ab, so bleiben die Werte bei geänderten Zonen aktuell.
 - Ergebnis ist ein **Entwurf**. Er wird erst nach Bestätigung in der App aktiv und in den Kalender geschrieben.
 
-### 4.3 Chat (günstiges Modell)
+### 4.3 Chat (Claude Sonnet 5.5, Effort low)
 - Für kleine Anpassungen: „Einheit auf Donnerstag“, „Woche 20 % weniger, erkältet“, „Hannah krank bis Mittwoch“, „Intervall durch lockeren Lauf ersetzen“.
 - Arbeitet per Tool-Use **nur auf Einheiten des aktuellen Blocks** (verschieben, ändern, streichen – für beide oder eine Person).
 - Jede Änderung wird als **Vorschau** angezeigt und erst nach Klick übernommen. Danach erfolgt der Kalender-Sync.
 - Größere Umplanungen laufen nicht über den Chat, sondern über den Blockplaner.
 - Änderungen erfolgen **an der bestehenden Einheit** (gleiche ID), nie durch Löschen und Neuanlegen. So wird der zugehörige Kalendertermin aktualisiert statt dupliziert.
 - Chat-Verlauf wird gespeichert (gemeinsam, mit Absender-Profil).
+- Technik: Messages-API mit eigenem Tool-Loop und einem Tool `propose_changes` (move, update, skip, add). Claude bekommt bei jeder Nachricht den aktuellen Stand (Einheiten bestätigter Blöcke ab 14 Tage zurück, mit IDs und Ergebnissen); der Verlauf wird als reiner Text übergeben. Ein neuer Vorschlag ersetzt einen offenen älteren; beim Übernehmen wird erneut gegen den aktuellen Plan geprüft.
 
 ## 5. Strava-Integration
 

@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import gcal, planner, strava
 from .api import calendar as calendar_api
+from .api import chat as chat_api
 from .api import plan as plan_api
 from .api import settings as settings_api
 from .api import strava as strava_api
@@ -56,6 +57,7 @@ app.include_router(settings_api.router)
 app.include_router(strava_api.router)
 app.include_router(plan_api.router)
 app.include_router(calendar_api.router)
+app.include_router(chat_api.router)
 
 static = Path(settings.static_dir)
 if static.is_dir():

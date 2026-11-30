@@ -147,3 +147,23 @@ class SessionResult(SQLModel, table=True):
 class KeyValue(SQLModel, table=True):
     key: str = Field(primary_key=True)
     value: str | None = None
+
+
+class PlanChange(SQLModel, table=True):
+    """Vom Chat vorgeschlagene Planänderung; wird erst nach Bestätigung angewendet."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime
+    summary: str
+    ops: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    preview: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    status: str = "proposed"  # proposed | applied | rejected | superseded
+
+
+class ChatMessage(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime
+    athlete_id: int | None = Field(default=None, foreign_key="athlete.id")  # Absender bei Nutzer-Nachrichten
+    role: str  # user | assistant
+    content: str
+    change_id: int | None = Field(default=None, foreign_key="planchange.id")
