@@ -4,6 +4,13 @@
   import { app } from '../lib/state.svelte';
   import StravaConnection from '../lib/StravaConnection.svelte';
   import CalendarConnection from '../lib/CalendarConnection.svelte';
+  import { device, type ThemeChoice } from '../lib/device.svelte';
+
+  const THEMES: { id: ThemeChoice; label: string }[] = [
+    { id: 'system', label: 'Wie System' },
+    { id: 'light', label: 'Hell' },
+    { id: 'dark', label: 'Dunkel' },
+  ];
 
   type Status = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -215,6 +222,36 @@
   </div>
 </section>
 
+<section class="block">
+  <h2>Dieses Gerät</h2>
+  <span class="field" id="theme-label">Darstellung</span>
+  <div class="seg" role="radiogroup" aria-labelledby="theme-label">
+    {#each THEMES as t (t.id)}
+      <button role="radio" aria-checked={device.theme === t.id} class:on={device.theme === t.id} onclick={() => device.setTheme(t.id)}>
+        {t.label}
+      </button>
+    {/each}
+  </div>
+
+  <span class="field install-label">Als App installieren</span>
+  {#if device.installed}
+    <p class="muted">Läuft als installierte App.</p>
+  {:else if device.installPrompt}
+    <p class="muted">Legt Laufplan als eigene App auf dem Startbildschirm ab, ohne Browserleiste.</p>
+    <button class="primary" onclick={() => device.install()}>App installieren</button>
+  {:else if device.ios}
+    <p class="muted">
+      In Safari unten auf <strong>Teilen</strong> tippen, dann <strong>Zum Home-Bildschirm</strong>. Danach startet Laufplan wie eine
+      eigene App.
+    </p>
+  {:else}
+    <p class="muted">
+      Im Browsermenü <strong>App installieren</strong> oder <strong>Zum Startbildschirm hinzufügen</strong> wählen. Danach startet
+      Laufplan wie eine eigene App.
+    </p>
+  {/if}
+</section>
+
 <style>
   .zones {
     display: grid;
@@ -228,6 +265,11 @@
     border-radius: 2px;
     margin-right: 5px;
   }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+  .seg button { border: none; border-radius: 0; padding: 8px 14px; background: none; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .install-label { margin-top: 18px; }
   .hint { font-size: 0.8rem; margin: 0 0 10px; }
   table.grid td { padding: 4px 2px; }
   table.grid select { padding: 5px 4px; }

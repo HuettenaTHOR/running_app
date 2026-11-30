@@ -59,31 +59,30 @@
   -webkit-text-size-adjust: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #11171c;
-    --surface: #19212a;
-    --surface-2: #1f2832;
-    --text: #e4e9ed;
-    --muted: #97a3ae;
-    --faint: #6b7783;
-    --line: #2a343e;
-    --accent: #e4e9ed;
-    --on-accent: #11171c;
-    --focus: #6aa7f0;
-    --bib: #e8c534;
-    --ok: #5cb882;
-    --warn: #e0a547;
-    --bad: #e46d6f;
-    --z1: #8fa4b8;
-    --z2: #45ad78;
-    --z3: #e3b43a;
-    --z4: #e47440;
-    --z5: #d0507a;
-    --series-1: #338ced;
-    --series-2: #e76624;
-  }
+/* Dunkel: gesetzt über data-theme (System, Hell oder Dunkel, siehe device.svelte.ts) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #11171c;
+  --surface: #19212a;
+  --surface-2: #1f2832;
+  --text: #e4e9ed;
+  --muted: #97a3ae;
+  --faint: #6b7783;
+  --line: #2a343e;
+  --accent: #e4e9ed;
+  --on-accent: #11171c;
+  --focus: #6aa7f0;
+  --bib: #e8c534;
+  --ok: #5cb882;
+  --warn: #e0a547;
+  --bad: #e46d6f;
+  --z1: #8fa4b8;
+  --z2: #45ad78;
+  --z3: #e3b43a;
+  --z4: #e47440;
+  --z5: #d0507a;
+  --series-1: #338ced;
+  --series-2: #e76624;
 }
 
 * { box-sizing: border-box; }
@@ -146,6 +145,7 @@ label.field {
   font-size: var(--t-sm);
   color: var(--muted);
 }
+span.field { display: block; margin-bottom: 6px; font-size: var(--t-sm); color: var(--muted); }
 input, select, textarea, button {
   font: inherit;
   color: var(--text);

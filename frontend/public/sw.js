@@ -1,6 +1,6 @@
 // Network-first: immer aktuelle Version, Cache nur als Offline-Fallback.
 // API-Aufrufe werden nie gecacht.
-const CACHE = 'shell-v1';
+const CACHE = 'shell-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
