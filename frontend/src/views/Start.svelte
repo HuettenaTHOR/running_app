@@ -3,6 +3,7 @@
   import { daysUntil, formatDate, formatDuration, formatKm, formatPace, todayIso } from '../lib/format';
   import { planStore } from '../lib/plan.svelte';
   import SessionCard from '../lib/SessionCard.svelte';
+  import Progress from '../lib/Progress.svelte';
   import { app } from '../lib/state.svelte';
 
   let goal = $state<Goal | null | undefined>(undefined);
@@ -100,6 +101,8 @@
     {/if}
   </section>
 {/if}
+
+<Progress />
 
 <section class="block">
   <h2>Ziel</h2>

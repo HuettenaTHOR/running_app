@@ -109,7 +109,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 
 ### 6.3 Kennzahlen
 - **Pace @ Zone:** pro Person und Woche die Median-Pace in Zone 2 (optional 3/4). Die ersten 10 Minuten und Pausen (`moving = false`) werden ignoriert.
-- **HM-Prognose:** Riegel-Formel (`T2 = T1 · (D2/D1)^1.06`) aus Testläufen (Hauptquelle) und Strava Best Efforts (Zusatzpunkte).
+- **Wettkampf-Prognose:** Riegel-Formel (`T2 = T1 · (D2/D1)^1.06`) auf die Zieldistanz, aus Testläufen (ganze Aktivität, ≥ 3 km) und Strava-Bestzeiten ab 5 km. Pro Woche die beste Prognose der letzten 8 Wochen; Testläufe zusätzlich als Punkte.
 - Block-Erfüllungsquote, Wochenumfang Soll/Ist.
 
 ## 7. Kalender-Sync (Google)
@@ -140,8 +140,9 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 2. **Diese Woche:** 7 Zeilen, je Tag die Einheit + Status pro Person, Umfang Soll/Ist (inkl. Extras und anderer Sportarten).
 3. **Block-Fortschritt:** Block X/Y, Fokus, Erfüllungsquote pro Person.
 4. **Fortschritt:**
-   - HM-Prognose über die Zeit vs. Ziellinie 2:10 (beide Personen).
-   - Pace @ Zone 2 pro Woche (Zone 3/4 zuschaltbar, beide Personen, schneller = oben).
+   - Prognose über die Zeit vs. Ziellinie (beide Personen).
+   - Pace @ Zone 2 pro Woche (Zone 3/4 umschaltbar, beide Personen, schneller = oben, mind. 10 min in der Zone pro Woche).
+   - Diagramme: eigenes SVG, Legende + Direktbeschriftung, Fadenkreuz mit Tooltip, Tabellenansicht; Personenfarben validiert (CVD/Kontrast) für hell und dunkel.
 5. Banner, wenn ein Blockentwurf auf Bestätigung wartet.
 
 **Plan:** Makroplan (Blöcke als Zeitleiste), Blockdetail mit allen Einheiten, Blockentwurf bestätigen/verwerfen.
@@ -193,7 +194,7 @@ sync_state       key, value   (Strava last sync pro Athlet, Google syncToken, �
 4. **Soll/Ist:** Zuordnung, Bewertung, Start-Screen (Heute, Woche, Block).
 5. **Google-Kalender:** Schreiben, Einlesen von Verschiebungen/Löschungen, Bestätigungstermin.
 6. **Chat:** Tool-Use auf aktuellen Block, Vorschau/Übernehmen, Kalender-Sync.
-7. **Fortschritt:** HM-Prognose und Pace-@-Zone-Diagramme.
+7. **Fortschritt:** Wettkampf-Prognose und Pace-@-Zone-Diagramme.
 
 ## 12. Bewusst nicht im Umfang
 

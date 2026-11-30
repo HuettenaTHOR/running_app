@@ -222,3 +222,18 @@ export const chat = {
   apply: (id: number) => request<PlanChangeView>('POST', `/chat/changes/${id}/apply`),
   reject: (id: number) => request<PlanChangeView>('POST', `/chat/changes/${id}/reject`),
 };
+
+export type Progress = {
+  goal: { name: string; distance_m: number; target_time_s: number } | null;
+  weeks: string[];
+  athletes: {
+    athlete_id: number;
+    tests: { date: string; predicted_s: number; source: string; basis: string }[];
+    trend: { week_start: string; predicted_s: number; basis: string }[];
+    zone_pace: Record<number, { week_start: string; pace_s_km: number; minutes: number }[]>;
+  }[];
+};
+
+export const progress = {
+  get: () => request<Progress>('GET', '/progress'),
+};
