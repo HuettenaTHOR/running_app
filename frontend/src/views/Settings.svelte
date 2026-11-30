@@ -2,6 +2,7 @@
   import { api, type Preferences, type Slot } from '../lib/api';
   import { formatDuration, parseDuration, WEEKDAYS } from '../lib/format';
   import { app } from '../lib/state.svelte';
+  import StravaConnection from '../lib/StravaConnection.svelte';
 
   type Status = { kind: 'ok' | 'err'; text: string } | null;
 
@@ -182,6 +183,10 @@
 </section>
 
 <section class="block">
+  {#key profile.id}<StravaConnection athlete={profile} />{/key}
+</section>
+
+<section class="block">
   <h2>Profil {profile.name}</h2>
   <span class="field">Herzfrequenz-Zonen: Obergrenzen in bpm</span>
   <div class="zones">
@@ -192,7 +197,7 @@
       </label>
     {/each}
   </div>
-  <p class="muted hint">Leer lassen, um die Zonen später aus Strava zu übernehmen.</p>
+  <p class="muted hint">Werden beim Verbinden mit Strava übernommen, falls leer.</p>
   <label class="field">
     Einschränkungen und feste Termine
     <textarea

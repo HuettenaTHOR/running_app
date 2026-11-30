@@ -60,3 +60,38 @@ export const api = {
   preferences: () => request<Preferences>('GET', '/preferences'),
   putPreferences: (body: Preferences) => request<Preferences>('PUT', '/preferences', body),
 };
+
+export type StravaStatus = {
+  athlete_id: number;
+  configured: boolean;
+  connected: boolean;
+  activities: number;
+  pending_details: number;
+  last_sync_at: string | null;
+  last_error: string | null;
+  syncing: boolean;
+};
+
+export type Activity = {
+  id: number;
+  name: string;
+  sport_type: string;
+  start_date_local: string; // Ortszeit ohne Zeitzone
+  distance_m: number;
+  moving_time_s: number;
+  elevation_gain_m: number;
+  average_hr: number | null;
+  is_run: boolean;
+  zone_seconds: number[] | null;
+};
+
+export const strava = {
+  status: () => request<StravaStatus[]>('GET', '/strava/status'),
+  sync: () => request<{ started: boolean }>('POST', '/strava/sync'),
+  connectUrl: (slug: string) => `/api/strava/${slug}/connect`,
+  activities: (athleteId: number, before?: string) =>
+    request<Activity[]>(
+      'GET',
+      `/activities?athlete_id=${athleteId}&limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}`,
+    ),
+};

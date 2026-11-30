@@ -14,7 +14,7 @@
     { id: 'einstellungen', label: 'Einstellungen', view: Settings },
   ];
 
-  const current = () => location.hash.replace('#/', '') || 'start';
+  const current = () => location.hash.replace('#/', '').split('?')[0] || 'start';
   let route = $state(current());
   const active = $derived(tabs.find((t) => t.id === route) ?? tabs[0]);
 

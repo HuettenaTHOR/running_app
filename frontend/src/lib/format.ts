@@ -42,3 +42,48 @@ export function daysUntil(iso: string, today = new Date()): number {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((new Date(`${iso}T00:00:00`).getTime() - start.getTime()) / 86_400_000);
 }
+
+/** Ortszeit "2026-11-20T18:30:00" als Date (ohne Zeitzonen-Umrechnung) */
+export function localDate(iso: string): Date {
+  return new Date(iso.slice(0, 19));
+}
+
+/** ISO-Kalenderwoche */
+export function isoWeek(d: Date): { year: number; week: number } {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const yearStart = Date.UTC(t.getUTCFullYear(), 0, 1);
+  return { year: t.getUTCFullYear(), week: Math.ceil(((t.getTime() - yearStart) / 86_400_000 + 1) / 7) };
+}
+
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const SPORT_LABELS: Record<string, string> = {
+  Run: 'Lauf',
+  TrailRun: 'Trail',
+  VirtualRun: 'Laufband',
+  Ride: 'Rad',
+  VirtualRide: 'Rolle',
+  GravelRide: 'Gravel',
+  MountainBikeRide: 'MTB',
+  WeightTraining: 'Kraft',
+  Workout: 'Training',
+  Crossfit: 'Crossfit',
+  Handball: 'Handball',
+  Walk: 'Gehen',
+  Hike: 'Wandern',
+  Swim: 'Schwimmen',
+  Yoga: 'Yoga',
+};
+
+export function sportLabel(type: string): string {
+  return SPORT_LABELS[type] ?? type;
+}

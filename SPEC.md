@@ -80,9 +80,10 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 - **Eine Strava-API-App pro Profil** (Strava begrenzt neue Apps auf einen Athleten). Client-ID/Secret pro Profil in `.env`.
 - OAuth-Callback-Domain: Tailscale-Hostname (`<pi>.<tailnet>.ts.net`).
 - Scopes: `read`, `activity:read_all`, `profile:read_all`.
-- **Sync:** stündliches Polling (APScheduler) + manueller Sync-Button. Kein Webhook (Pi ist nicht öffentlich erreichbar).
+- **Sync:** Polling alle 15 min (APScheduler) + manueller Sync-Button. Kein Webhook (Pi ist nicht öffentlich erreichbar). Pro Durchlauf max. 80 Requests je Strava-App; offene Details werden im nächsten Durchlauf fortgesetzt.
 - **Initialer Import:** letzte 6 Monate inkl. Streams, gedrosselt gemäß Rate-Limit (100 Requests / 15 min, 1000 / Tag pro App).
-- Pro Aktivität gespeichert: Metadaten (Typ, Start, Distanz, Bewegungszeit, Höhenmeter, Ø-HF), Best Efforts, Streams (`time`, `heartrate`, `velocity_smooth`, `moving`).
+- Pro Aktivität gespeichert: Metadaten (Typ, Start, Distanz, Bewegungszeit, Höhenmeter, Ø-HF). Nur bei Läufen zusätzlich Best Efforts und Streams (`time`, `heartrate`, `velocity_smooth`, `moving`, `distance`, zlib-komprimiert).
+- HF-Zonen werden beim ersten Verbinden aus Strava übernommen, sofern noch keine eingetragen sind.
 - **Alle Sportarten** werden importiert. Läufe gehen in den Soll/Ist-Vergleich, alle anderen (Rolle, Handball, Gym, …) nur als Belastung in die Planung und in die Wochenübersicht.
 
 ## 6. Soll/Ist-Abgleich (deterministisch)
@@ -168,7 +169,7 @@ sync_state       key, value   (Strava last sync pro Athlet, Google syncToken, �
 
 | Job | Intervall |
 |---|---|
-| Strava-Sync (beide Profile) | stündlich + manuell |
+| Strava-Sync (beide Profile) | alle 15 min + manuell |
 | Abgleich neuer Aktivitäten | nach jedem Strava-Sync |
 | Google-Kalender einlesen | alle 15 min |
 | Status `missed` setzen | täglich nachts |

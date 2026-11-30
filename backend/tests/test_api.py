@@ -1,29 +1,3 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Session
-
-from app.db import get_session, init_db, make_engine
-from app.main import app
-from app.seed import seed
-
-
-@pytest.fixture
-def client():
-    eng = make_engine("sqlite://", poolclass=StaticPool)
-    init_db(eng)
-    seed(eng)
-
-    def _session():
-        with Session(eng) as s:
-            yield s
-
-    app.dependency_overrides[get_session] = _session
-    # Ohne "with": lifespan startet nicht und legt keine echte DB an
-    yield TestClient(app)
-    app.dependency_overrides.clear()
-
-
 def test_seeded_profiles_and_goal(client):
     names = [a["name"] for a in client.get("/api/athletes").json()]
     assert names == ["Frederik", "Hannah"]
