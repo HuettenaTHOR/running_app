@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, delete, select
 
+from .. import results
 from ..db import get_session
 from ..models import Athlete, AvailabilitySlot, Goal, Preferences
 
@@ -46,6 +47,8 @@ def update_athlete(athlete_id: int, body: AthleteUpdate, s: Session = SessionDep
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(a, k, v)
     s.commit()
+    if "hr_zone_bounds" in body.model_fields_set:
+        results.recompute(s)
     s.refresh(a)
     return a
 
@@ -134,5 +137,6 @@ def put_preferences(body: PreferencesIn, s: Session = SessionDep):
     for k, v in body.model_dump().items():
         setattr(p, k, v)
     s.commit()
+    results.recompute(s)
     s.refresh(p)
     return p

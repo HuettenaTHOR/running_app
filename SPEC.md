@@ -95,7 +95,11 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 - Ungeplante Läufe zählen als **Extra** ins Wochenvolumen.
 
 ### 6.2 Bewertung pro Person und Einheit
-- **Erfüllt**, wenn ≥ 80 % der Zeit im Ziel-HF-Bereich **und** ≥ 90 % der Soll-Distanz bzw. -Dauer erreicht sind. Schwellen sind konfigurierbar.
+- **Erfüllt**, wenn ≥ 90 % der Soll-Distanz bzw. -Dauer **und** ≥ 80 % Qualität erreicht sind (Schwellen konfigurierbar). Qualität je Typ:
+  - locker / lang / Regeneration: Anteil der Zeit **bis zur Obergrenze** der Zielzone (langsamer ist kein Fehler).
+  - Intervalle / Tempo: Zeit im Pace-Fenster (±10 s/km) im Verhältnis zur geplanten Belastungszeit; ohne Pace-Ziel Zeit ab der Ziel-HF-Zone.
+  - Test / Wettkampf: nur absolviert ja/nein.
+- Ergebnisse werden nach jedem Strava-Sync, bei Zonen-/Schwellenänderung und bei manueller Korrektur neu berechnet; nur bestätigte Blöcke.
 - Intervalle/Tempo: Pace der Belastungsabschnitte gegen den Ziel-Pace-Bereich.
 - Status: `planned`, `done`, `partial`, `missed`, `skipped` (bewusst ausgelassen, z. B. krank).
 - Ohne Aktion gilt eine vergangene Einheit pro Person als `missed`.

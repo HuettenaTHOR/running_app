@@ -84,7 +84,11 @@
         <div class="line">
           <span class="day">{day(a)}</span>
           <span class="name">{a.name}</span>
-          <span class="type muted">{sportLabel(a.sport_type)}</span>
+          {#if a.is_run}
+            <span class="type" class:extra={!a.session_title}>{a.session_title ?? 'Extra'}</span>
+          {:else}
+            <span class="type muted">{sportLabel(a.sport_type)}</span>
+          {/if}
         </div>
         <div class="line num">
           {#if a.distance_m > 0}<span>{(a.distance_m / 1000).toFixed(2)} km</span>{/if}
@@ -125,7 +129,9 @@
   .line.num { font-size: 0.85rem; color: var(--muted); }
   .day { width: 5.5em; flex: none; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .type { font-size: 0.8rem; }
+  .type { font-size: 0.8rem; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ok); }
+  .type.muted { color: var(--muted); }
+  .type.extra { color: var(--muted); font-style: italic; }
   .act.other .name { color: var(--muted); }
   .line.num { padding-left: calc(5.5em + 12px); }
   .more { width: 100%; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, type Goal } from '../lib/api';
+  import { api, plan as planApi, type Goal, type WeekSummary } from '../lib/api';
   import { daysUntil, formatDate, formatDuration, formatKm, formatPace, todayIso } from '../lib/format';
   import { planStore } from '../lib/plan.svelte';
   import SessionCard from '../lib/SessionCard.svelte';
@@ -8,6 +8,8 @@
   let goal = $state<Goal | null | undefined>(undefined);
   api.goal().then((g) => (goal = g));
   planStore.load();
+  let weekSums = $state<WeekSummary[]>([]);
+  planApi.week().then((w) => (weekSums = w));
 
   const days = $derived(goal ? daysUntil(goal.race_date) : 0);
   const today = todayIso();
@@ -56,6 +58,22 @@
   <section class="block">
     <h2>Diese Woche</h2>
     {#each week as x (x.id)}<SessionCard session={x} />{/each}
+    {#if weekSums.length}
+      <table class="grid sums">
+        <thead><tr><th></th><th>Soll</th><th>Gelaufen</th><th>davon extra</th><th>Sonst</th></tr></thead>
+        <tbody>
+          {#each weekSums as w (w.athlete_id)}
+            <tr class:me={w.athlete_id === app.profile?.id}>
+              <td>{app.athletes.find((a) => a.id === w.athlete_id)?.name}</td>
+              <td>{w.planned_km.toLocaleString('de-DE')} km</td>
+              <td>{w.run_km.toLocaleString('de-DE')} km</td>
+              <td>{w.extra_km ? `${w.extra_km.toLocaleString('de-DE')} km` : '–'}</td>
+              <td>{w.other_hours ? `${w.other_hours.toLocaleString('de-DE')} h` : '–'}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   </section>
 {/if}
 
@@ -64,6 +82,22 @@
     <h2>Block {block.idx + 1} von {planStore.data?.blocks.length}</h2>
     <h3 class="goal">{block.name}</h3>
     <p class="muted focus">{block.focus}</p>
+    {#if block.stats.some((s) => s.due > 0)}
+      <table class="grid sums">
+        <thead><tr><th></th><th>Erfüllt</th><th>Teilweise</th><th>Verpasst</th><th>Ausgel.</th></tr></thead>
+        <tbody>
+          {#each block.stats as st (st.athlete_id)}
+            <tr class:me={st.athlete_id === app.profile?.id}>
+              <td>{app.athletes.find((a) => a.id === st.athlete_id)?.name}</td>
+              <td>{st.done}/{st.due}</td>
+              <td>{st.partial}</td>
+              <td>{st.missed}</td>
+              <td>{st.skipped}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   </section>
 {/if}
 
@@ -94,4 +128,7 @@
   .goal { font-size: 1rem; margin-bottom: 8px; }
   .focus { margin: 0; font-size: 0.9rem; }
   .banner { border-left: 3px solid var(--warn); }
+  .sums { margin-top: 10px; font-size: 0.85rem; }
+  .sums td:not(:first-child), .sums th:not(:first-child) { text-align: right; }
+  tr.me td:first-child { font-weight: 600; }
 </style>

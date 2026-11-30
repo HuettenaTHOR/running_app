@@ -277,6 +277,9 @@ def sync_all(engine: Engine, client_factory=default_client) -> bool:
                     if key not in clients:
                         clients[key] = client_factory()
                     sync_athlete(s, clients[key], athlete)
+            from .results import recompute
+
+            recompute(s)
         return True
     finally:
         _lock.release()

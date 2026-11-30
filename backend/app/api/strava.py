@@ -10,7 +10,7 @@ from .. import strava
 from ..analysis import zone_seconds
 from ..config import settings
 from ..db import engine, get_session
-from ..models import Activity, Athlete, StravaSync, StravaToken
+from ..models import Activity, Athlete, SessionResult, StravaSync, StravaToken, TrainingSession
 
 router = APIRouter(prefix="/api")
 SessionDep = Depends(get_session)
@@ -114,6 +114,7 @@ class ActivityOut(BaseModel):
     average_hr: float | None
     is_run: bool
     zone_seconds: list[int] | None
+    session_title: str | None  # zugeordnete Einheit; None bei Läufen = Extra
 
 
 @router.get("/activities", response_model=list[ActivityOut])
@@ -130,9 +131,17 @@ def list_activities(
     if before:
         q = q.where(Activity.start_date_local < before)
     acts = s.scalars(q.order_by(Activity.start_date_local.desc()).limit(limit)).all()
+    titles = dict(
+        s.execute(
+            select(SessionResult.activity_id, TrainingSession.title)
+            .join(TrainingSession, TrainingSession.id == SessionResult.session_id)
+            .where(SessionResult.activity_id.in_([a.id for a in acts]))
+        ).all()
+    )
     return [
         ActivityOut(
-            **a.model_dump(include=set(ActivityOut.model_fields) - {"is_run", "zone_seconds"}),
+            **a.model_dump(include=set(ActivityOut.model_fields) - {"is_run", "zone_seconds", "session_title"}),
+            session_title=titles.get(a.id),
             is_run=a.sport_type in strava.RUN_TYPES,
             zone_seconds=zone_seconds(strava.unpack_streams(a.streams), athlete.hr_zone_bounds),
         )

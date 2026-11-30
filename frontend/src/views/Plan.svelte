@@ -3,6 +3,7 @@
   import { formatDateTime, formatShortDate, isoWeek, todayIso } from '../lib/format';
   import { planStore } from '../lib/plan.svelte';
   import SessionCard from '../lib/SessionCard.svelte';
+  import { app } from '../lib/state.svelte';
 
   planStore.load();
 
@@ -96,6 +97,9 @@
           ? `${weeksBetween(b.start_date, b.end_date) + 1} Wochen`
           : '1 Woche'}
         {#if b.weekly_km_start}· {b.weekly_km_start}–{b.weekly_km_end} km/Woche{/if}
+        {#each b.stats.filter((s) => s.due > 0 && s.athlete_id === app.profile?.id) as st (st.athlete_id)}
+          · erfüllt {st.done}/{st.due}
+        {/each}
       </div>
 
       {#if open[b.id]}

@@ -126,3 +126,16 @@ class SessionTarget(SQLModel, table=True):
     pace_min_s_km: int | None = None  # schnellste Pace
     pace_max_s_km: int | None = None  # langsamste Pace
     note: str = ""
+
+
+class SessionResult(SQLModel, table=True):
+    """Soll/Ist einer Einheit pro Person. manual = vom Nutzer gesetzt, bleibt bei Neuberechnung."""
+
+    session_id: int = Field(foreign_key="trainingsession.id", primary_key=True)
+    athlete_id: int = Field(foreign_key="athlete.id", primary_key=True)
+    activity_id: int | None = Field(default=None, foreign_key="activity.id")
+    status: str  # done | partial | skipped
+    manual: bool = False
+    volume_pct: int | None = None  # Ist-Distanz bzw. -Dauer im Verhältnis zum Soll
+    quality_pct: int | None = None  # Zeit im Zielbereich bzw. Belastungsanteil
+    quality_label: str | None = None

@@ -83,6 +83,7 @@ export type Activity = {
   average_hr: number | null;
   is_run: boolean;
   zone_seconds: number[] | null;
+  session_title: string | null;
 };
 
 export const strava = {
@@ -98,6 +99,20 @@ export const strava = {
 
 export type Step = { label: string; duration_min: number | null; distance_km: number | null; hr_zone: number | null };
 
+export type ResultStatus = 'planned' | 'done' | 'partial' | 'missed' | 'skipped';
+
+export type Result = {
+  status: ResultStatus;
+  manual: boolean;
+  activity_id: number | null;
+  distance_km: number | null;
+  moving_time_s: number | null;
+  average_hr: number | null;
+  volume_pct: number | null;
+  quality_pct: number | null;
+  quality_label: string | null;
+};
+
 export type Target = {
   athlete_id: number;
   hr_min: number | null;
@@ -105,6 +120,7 @@ export type Target = {
   pace_fast_s_km: number | null;
   pace_slow_s_km: number | null;
   note: string;
+  result: Result;
 };
 
 export type PlannedSession = {
@@ -136,6 +152,20 @@ export type Block = {
   status: 'planned' | 'draft' | 'active';
   plan_notes: string | null;
   sessions: PlannedSession[];
+  stats: BlockStats[];
+};
+
+export type BlockStats = { athlete_id: number; due: number; done: number; partial: number; missed: number; skipped: number };
+
+export type Candidate = { id: number; name: string; start_date_local: string; distance_km: number; moving_time_s: number };
+
+export type WeekSummary = {
+  athlete_id: number;
+  week_start: string;
+  planned_km: number;
+  run_km: number;
+  extra_km: number;
+  other_hours: number;
 };
 
 export type Job = { running: boolean; label: string | null; error: string | null; finished_at: string | null };
@@ -152,4 +182,11 @@ export const plan = {
   generateBlock: (id: number, feedback: string | null) =>
     request<Job>('POST', `/plan/blocks/${id}/generate`, { feedback }),
   confirmBlock: (id: number) => request<Block>('POST', `/plan/blocks/${id}/confirm`),
+  setResult: (sessionId: number, athleteId: number, body: { activity_id?: number; skipped?: boolean }) =>
+    request<{ ok: boolean }>('PUT', `/plan/sessions/${sessionId}/results/${athleteId}`, body),
+  resetResult: (sessionId: number, athleteId: number) =>
+    request<{ ok: boolean }>('DELETE', `/plan/sessions/${sessionId}/results/${athleteId}`),
+  candidates: (sessionId: number, athleteId: number) =>
+    request<Candidate[]>('GET', `/plan/sessions/${sessionId}/candidates/${athleteId}`),
+  week: () => request<WeekSummary[]>('GET', '/plan/week'),
 };
