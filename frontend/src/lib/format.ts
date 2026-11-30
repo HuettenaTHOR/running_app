@@ -87,3 +87,29 @@ const SPORT_LABELS: Record<string, string> = {
 export function sportLabel(type: string): string {
   return SPORT_LABELS[type] ?? type;
 }
+
+export function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Kurzdatum "Di 02.12." */
+export function formatShortDate(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+}
+
+/** Sekunden pro km -> "5:05" */
+export function paceText(sec: number): string {
+  return `${Math.floor(sec / 60)}:${pad(Math.round(sec % 60))}`;
+}
+
+export const KIND_LABELS: Record<string, string> = {
+  easy: 'Locker',
+  long: 'Lang',
+  intervals: 'Intervalle',
+  tempo: 'Tempo',
+  recovery: 'Regeneration',
+  strides: 'Steigerungen',
+  test: 'Test',
+  race: 'Wettkampf',
+};

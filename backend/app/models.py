@@ -74,3 +74,55 @@ class Activity(SQLModel, table=True):
     streams: bytes | None = Field(default=None, sa_column=Column(LargeBinary))
     # False = Details/Streams müssen noch geladen werden (nur bei Läufen)
     details_fetched: bool = False
+
+
+class MacroPlan(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    goal_id: int = Field(foreign_key="goal.id")
+    created_at: datetime
+    model: str
+    summary: str
+    is_current: bool = True
+
+
+class Block(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    macro_plan_id: int = Field(foreign_key="macroplan.id", index=True)
+    idx: int  # 0-basiert
+    name: str
+    start_date: date
+    end_date: date
+    focus: str
+    objectives: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    weekly_km_start: float | None = None
+    weekly_km_end: float | None = None
+    # planned = nur Rahmen aus dem Makroplan, draft = Einheiten geplant, wartet auf Bestätigung,
+    # active = bestätigt
+    status: str = "planned"
+    plan_notes: str | None = None  # Begründung des Blockplaners
+    planned_at: datetime | None = None
+
+
+class TrainingSession(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    block_id: int = Field(foreign_key="block.id", index=True)
+    date: date
+    time: str  # "HH:MM"
+    kind: str  # easy | long | intervals | tempo | recovery | test | race | strides
+    title: str
+    description: str = ""
+    distance_km: float | None = None
+    duration_min: int | None = None
+    hr_zone: int | None = None  # Zielzone (1-5) für den Hauptteil
+    steps: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    is_test: bool = False
+    # None = gemeinsame Einheit, sonst Solo-Extra dieser Person
+    athlete_id: int | None = Field(default=None, foreign_key="athlete.id")
+
+
+class SessionTarget(SQLModel, table=True):
+    session_id: int = Field(foreign_key="trainingsession.id", primary_key=True)
+    athlete_id: int = Field(foreign_key="athlete.id", primary_key=True)
+    pace_min_s_km: int | None = None  # schnellste Pace
+    pace_max_s_km: int | None = None  # langsamste Pace
+    note: str = ""

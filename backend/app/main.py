@@ -7,7 +7,8 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from . import strava
+from . import planner, strava
+from .api import plan as plan_api
 from .api import settings as settings_api
 from .api import strava as strava_api
 from .config import settings
@@ -32,6 +33,8 @@ async def lifespan(_: FastAPI):
             max_instances=1,
             coalesce=True,
         )
+        # Nächsten Block 3 Tage vor Ende des aktiven Blocks planen
+        scheduler.add_job(planner.auto_plan, "cron", hour=5, args=[engine], max_instances=1, coalesce=True)
         scheduler.start()
     yield
     if scheduler.running:
@@ -41,6 +44,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Laufplaner", lifespan=lifespan)
 app.include_router(settings_api.router)
 app.include_router(strava_api.router)
+app.include_router(plan_api.router)
 
 static = Path(settings.static_dir)
 if static.is_dir():

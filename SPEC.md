@@ -65,7 +65,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 ### 4.2 Blockplaner (Opus)
 - **Auslöser:** Beim Anlegen des Ziels für Block 1; danach automatisch **2–3 Tage vor Blockende** für den nächsten Block.
 - **Input:** Makroplan, Fokus des neuen Blocks, deterministische Auswertung des alten Blocks pro Person (Erfüllungsquote, Umfang Soll/Ist, Pace-@-Zone-Trend, Testergebnis), andere Belastungen, Verfügbarkeit, Freitext.
-- **Output (JSON):** Einheiten mit Struktur, Zielwerten pro Person, Solo-Extras, Testlauf.
+- **Output (JSON):** Einheiten mit Struktur, Ziel-HF-Zone, Pace-Zielen pro Person, Solo-Extras, Testlauf. Den HF-Bereich pro Person leitet der Code aus Zielzone und den individuellen Zonen ab, so bleiben die Werte bei geänderten Zonen aktuell.
 - Ergebnis ist ein **Entwurf**. Er wird erst nach Bestätigung in der App aktiv und in den Kalender geschrieben.
 
 ### 4.3 Chat (günstiges Modell)

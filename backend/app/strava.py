@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
+from .analysis import RUN_TYPES
 from .config import settings
 from .models import Activity, Athlete, StravaSync, StravaToken
 
@@ -27,7 +28,6 @@ BACKFILL_DAYS = 183  # ~6 Monate
 # Strava: 100 Lese-Requests pro 15 min und App. Der Job läuft alle 15 min
 # und lässt etwas Luft für manuelle Syncs.
 REQUEST_BUDGET = 80
-RUN_TYPES = {"Run", "TrailRun", "VirtualRun"}
 STREAM_KEYS = "time,heartrate,velocity_smooth,moving,distance"
 
 

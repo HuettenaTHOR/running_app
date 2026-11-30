@@ -95,3 +95,61 @@ export const strava = {
       `/activities?athlete_id=${athleteId}&limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}`,
     ),
 };
+
+export type Step = { label: string; duration_min: number | null; distance_km: number | null; hr_zone: number | null };
+
+export type Target = {
+  athlete_id: number;
+  hr_min: number | null;
+  hr_max: number | null;
+  pace_fast_s_km: number | null;
+  pace_slow_s_km: number | null;
+  note: string;
+};
+
+export type PlannedSession = {
+  id: number;
+  date: string;
+  time: string;
+  kind: string;
+  title: string;
+  description: string;
+  distance_km: number | null;
+  duration_min: number | null;
+  hr_zone: number | null;
+  steps: Step[];
+  is_test: boolean;
+  athlete_id: number | null; // null = gemeinsam
+  targets: Target[];
+};
+
+export type Block = {
+  id: number;
+  idx: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  focus: string;
+  objectives: string[];
+  weekly_km_start: number | null;
+  weekly_km_end: number | null;
+  status: 'planned' | 'draft' | 'active';
+  plan_notes: string | null;
+  sessions: PlannedSession[];
+};
+
+export type Job = { running: boolean; label: string | null; error: string | null; finished_at: string | null };
+
+export type Plan = {
+  macro: { id: number; created_at: string; summary: string } | null;
+  blocks: Block[];
+  job: Job;
+};
+
+export const plan = {
+  get: () => request<Plan>('GET', '/plan'),
+  createMacro: (feedback: string | null) => request<Job>('POST', '/plan/macro', { feedback }),
+  generateBlock: (id: number, feedback: string | null) =>
+    request<Job>('POST', `/plan/blocks/${id}/generate`, { feedback }),
+  confirmBlock: (id: number) => request<Block>('POST', `/plan/blocks/${id}/confirm`),
+};
