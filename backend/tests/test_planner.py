@@ -35,7 +35,6 @@ def macro_out(start=TODAY, n=7, **over):
 def session_out(d: date, **over):
     base = dict(
         date=d,
-        time="18:30",
         kind="easy",
         title="Locker",
         description="Grundlage.",
@@ -63,7 +62,7 @@ def block_out(start: date, sessions=None):
                 planner.TargetOut(athlete="hannah", pace_fast="5:20", pace_slow="5:30", note="erste Wdh. ruhig"),
             ],
         ),
-        session_out(start + timedelta(days=4), time="07:00", title="Solo locker", solo_athlete="frederik"),
+        session_out(start + timedelta(days=4), title="Solo locker", solo_athlete="frederik"),
     ]
     return planner.BlockPlanOut(notes="Ruhiger Einstieg.", sessions=sessions)
 
@@ -93,10 +92,10 @@ def goal(engine):
 @pytest.fixture
 def slots(engine):
     with Session(engine) as s:
-        s.add(AvailabilitySlot(weekday=1, time="18:30"))
-        s.add(AvailabilitySlot(weekday=3, time="18:30"))
-        s.add(AvailabilitySlot(weekday=6, time="09:00", is_long_run=True))
-        s.add(AvailabilitySlot(weekday=4, time="07:00", athlete_id=1))
+        s.add(AvailabilitySlot(weekday=1))
+        s.add(AvailabilitySlot(weekday=3))
+        s.add(AvailabilitySlot(weekday=6, is_long_run=True))
+        s.add(AvailabilitySlot(weekday=4, athlete_id=1))
         s.commit()
 
 

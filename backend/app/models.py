@@ -28,7 +28,6 @@ class Goal(SQLModel, table=True):
 class AvailabilitySlot(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     weekday: int  # 0 = Montag
-    time: str  # "HH:MM"
     is_long_run: bool = False
     # None = gemeinsamer Termin, sonst Solo-Tag dieser Person
     athlete_id: int | None = Field(default=None, foreign_key="athlete.id")
@@ -107,7 +106,6 @@ class TrainingSession(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     block_id: int = Field(foreign_key="block.id", index=True)
     date: date
-    time: str  # "HH:MM"
     kind: str  # easy | long | intervals | tempo | recovery | test | race | strides
     title: str
     description: str = ""

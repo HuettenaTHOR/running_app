@@ -56,6 +56,22 @@
       .join(' / ');
   }
 
+  // Verschieben innerhalb des Blocks
+  const block = $derived(planStore.data?.blocks.find((b) => b.sessions.some((x) => x.id === session.id)));
+  let moving = $state(false);
+  let moveError = $state<string | null>(null);
+
+  async function moveTo(date: string) {
+    if (!date || date === session.date) return;
+    moveError = null;
+    try {
+      await act(() => planApi.moveSession(session.id, date));
+      moving = false;
+    } catch (e) {
+      moveError = (e as Error).message;
+    }
+  }
+
   // Manuelle Korrektur
   let candidates = $state<Candidate[] | null>(null);
   let busy = $state(false);
@@ -84,7 +100,6 @@
 <details class="session" class:test={session.is_test || session.kind === 'race'} class:foreign={soloName && !mine}>
   <summary>
     {#if showDate}<span class="date num">{formatShortDate(session.date)}</span>{/if}
-    <span class="time num muted">{session.time}</span>
     <span class="title">
       {session.title}
       {#if soloName}<span class="tag">Solo {soloName}</span>{/if}
@@ -116,6 +131,27 @@
           </li>
         {/each}
       </ol>
+    {/if}
+
+    {#if block}
+      <div class="move">
+        {#if moving}
+          <label class="row">
+            <span class="muted small">Neuer Tag</span>
+            <input
+              type="date"
+              value={session.date}
+              min={block.start_date}
+              max={block.end_date}
+              onchange={(e) => moveTo(e.currentTarget.value)}
+            />
+            <button onclick={() => (moving = false)}>Abbrechen</button>
+          </label>
+        {:else}
+          <button class="link" onclick={() => (moving = true)}>Verschieben</button>
+        {/if}
+        {#if moveError}<p class="status err">{moveError}</p>{/if}
+      </div>
     {/if}
 
     {#if isPastOrToday && mine}
@@ -174,7 +210,7 @@
   .session { border-top: 1px solid var(--line); }
   summary {
     display: grid;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: auto 1fr auto;
     gap: 8px;
     align-items: baseline;
     padding: 8px 0;
@@ -183,7 +219,6 @@
   }
   summary::-webkit-details-marker { display: none; }
   .date { font-size: 0.85rem; color: var(--muted); width: 5.2em; }
-  .time { font-size: 0.8rem; }
   .title { min-width: 0; }
   .test .title { font-weight: 600; }
   .foreign { opacity: 0.6; }
@@ -221,4 +256,8 @@
   .cands button { width: 100%; text-align: left; font-size: 0.82rem; }
   .small { font-size: 0.8rem; }
   .other { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+  .move { margin-top: 8px; }
+  .move input { padding: 4px 6px; }
+  .move button { font-size: 0.82rem; padding: 4px 9px; }
+  button.link { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
 </style>

@@ -42,7 +42,6 @@ class TargetView(BaseModel):
 class SessionView(BaseModel):
     id: int
     date: date
-    time: str
     kind: str
     title: str
     description: str
@@ -144,7 +143,7 @@ def get_plan(s: Session = SessionDep):
     sessions = s.scalars(
         select(TrainingSession)
         .where(TrainingSession.block_id.in_(block_ids))
-        .order_by(TrainingSession.date, TrainingSession.time)
+        .order_by(TrainingSession.date, TrainingSession.id)
     ).all()
     targets = {
         (t.session_id, t.athlete_id): t
@@ -227,6 +226,27 @@ def confirm_block(block_id: int, s: Session = SessionDep):
     s.commit()
     results.recompute(s)
     return next(b for b in get_plan(s).blocks if b.id == block_id)
+
+
+class MoveIn(BaseModel):
+    date: date
+
+
+@router.patch("/sessions/{session_id}")
+def move_session(session_id: int, body: MoveIn, s: Session = SessionDep):
+    """Einheit auf einen anderen Tag im selben Block verschieben."""
+    x = s.get(TrainingSession, session_id)
+    if not x:
+        raise HTTPException(404)
+    block = s.get(Block, x.block_id)
+    if not block.start_date <= body.date <= block.end_date:
+        raise HTTPException(
+            400, f"Nur innerhalb des Blocks möglich ({block.start_date:%d.%m.} – {block.end_date:%d.%m.})"
+        )
+    x.date = body.date
+    s.commit()
+    results.recompute(s)
+    return {"ok": True}
 
 
 # --- Soll/Ist ---------------------------------------------------------------

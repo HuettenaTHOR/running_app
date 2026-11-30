@@ -13,14 +13,16 @@ def test_update_goal(client):
 
 def test_availability_replace_and_validation(client):
     slots = [
-        {"weekday": 1, "time": "18:30"},
-        {"weekday": 6, "time": "09:00", "is_long_run": True},
-        {"weekday": 4, "time": "07:00", "athlete_id": 1},
+        {"weekday": 1},
+        {"weekday": 6, "is_long_run": True},
+        {"weekday": 4, "athlete_id": 1},
+        {"weekday": 1, "athlete_id": 1},  # gleicher Tag, aber solo: erlaubt
     ]
     r = client.put("/api/availability", json=slots)
-    assert r.status_code == 200 and len(r.json()) == 3
-    assert client.put("/api/availability", json=[{"weekday": 1, "time": "25:00"}]).status_code == 422
-    two_long = [{"weekday": 5, "time": "09:00", "is_long_run": True}] * 2
+    assert r.status_code == 200 and len(r.json()) == 4
+    assert client.put("/api/availability", json=[{"weekday": 7}]).status_code == 422
+    assert client.put("/api/availability", json=[{"weekday": 1}, {"weekday": 1}]).status_code == 422
+    two_long = [{"weekday": 5, "is_long_run": True}, {"weekday": 6, "is_long_run": True}]
     assert client.put("/api/availability", json=two_long).status_code == 422
 
 

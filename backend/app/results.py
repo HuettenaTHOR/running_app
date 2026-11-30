@@ -13,11 +13,6 @@ QUALITY_KINDS = {"intervals", "tempo"}
 PACE_TOLERANCE_S = 10  # s/km Toleranz um das Pace-Fenster
 
 
-def _minutes(t: str) -> int:
-    h, m = t.split(":")
-    return int(h) * 60 + int(m)
-
-
 def _participates(x: TrainingSession, athlete_id: int) -> bool:
     return x.athlete_id is None or x.athlete_id == athlete_id
 
@@ -86,24 +81,33 @@ def _active_sessions(s: Session, until: date) -> list[TrainingSession]:
     return s.scalars(
         select(TrainingSession)
         .where(TrainingSession.block_id.in_(block_ids), TrainingSession.date <= until)
-        .order_by(TrainingSession.date, TrainingSession.time)
+        .order_by(TrainingSession.date, TrainingSession.id)
     ).all()
 
 
+def _planned_km(x: TrainingSession) -> float:
+    return x.distance_km or (x.duration_min or 0) / 6  # grob 6 min/km
+
+
 def auto_match(sessions: list[TrainingSession], runs: list[Activity]) -> dict[int, Activity]:
-    """Einheit -> Lauf am selben Tag; bei mehreren Kandidaten der zeitlich nächste."""
-    by_date: dict[date, list[Activity]] = {}
+    """Einheit -> Lauf am selben Tag. Mehrere am selben Tag: Paare mit der ähnlichsten Distanz zuerst."""
+    runs_by_date: dict[date, list[Activity]] = {}
     for r in runs:
-        by_date.setdefault(r.start_date_local.date(), []).append(r)
-    out = {}
+        runs_by_date.setdefault(r.start_date_local.date(), []).append(r)
+    sessions_by_date: dict[date, list[TrainingSession]] = {}
     for x in sessions:
-        pool = by_date.get(x.date, [])
-        if not pool:
-            continue
-        planned = _minutes(x.time)
-        best = min(pool, key=lambda r: abs(r.start_date_local.hour * 60 + r.start_date_local.minute - planned))
-        pool.remove(best)
-        out[x.id] = best
+        sessions_by_date.setdefault(x.date, []).append(x)
+    out: dict[int, Activity] = {}
+    for d, day_sessions in sessions_by_date.items():
+        pairs = sorted(
+            ((abs(r.distance_m / 1000 - _planned_km(x)), x.id, r) for x in day_sessions for r in runs_by_date.get(d, [])),
+            key=lambda p: (p[0], p[1]),
+        )
+        used: set[int] = set()
+        for _, sid, r in pairs:
+            if sid not in out and r.id not in used:
+                out[sid] = r
+                used.add(r.id)
     return out
 
 

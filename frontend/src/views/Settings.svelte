@@ -58,7 +58,7 @@
   api.preferences().then((p) => (prefs = p));
 
   function addSlot() {
-    slots.push({ weekday: 0, time: '18:30', is_long_run: false, athlete_id: null });
+    slots.push({ weekday: 0, is_long_run: false, athlete_id: null });
   }
 
   function saveTraining() {
@@ -125,7 +125,7 @@
 </section>
 
 <section class="block">
-  <h2>Trainingszeiten</h2>
+  <h2>Trainingstage</h2>
   {#if prefs}
     <label class="field">
       Läufe pro Woche (gemeinsam)
@@ -134,7 +134,7 @@
   {/if}
   <table class="grid">
     <thead>
-      <tr><th>Tag</th><th>Uhrzeit</th><th>Lang</th><th>Wer</th><th></th></tr>
+      <tr><th>Tag</th><th>Langer Lauf</th><th>Wer</th><th></th></tr>
     </thead>
     <tbody>
       {#each slots as slot, i (i)}
@@ -144,7 +144,6 @@
               {#each WEEKDAYS as d, wd (wd)}<option value={wd}>{d}</option>{/each}
             </select>
           </td>
-          <td><input type="time" bind:value={slot.time} aria-label="Uhrzeit" /></td>
           <td><input type="checkbox" bind:checked={slot.is_long_run} aria-label="Langer Lauf" /></td>
           <td>
             <select bind:value={slot.athlete_id} aria-label="Wer">
@@ -155,12 +154,12 @@
           <td><button onclick={() => slots.splice(i, 1)} aria-label="Entfernen">×</button></td>
         </tr>
       {:else}
-        <tr><td colspan="5" class="muted">Keine Zeiten eingetragen.</td></tr>
+        <tr><td colspan="4" class="muted">Keine Tage eingetragen.</td></tr>
       {/each}
     </tbody>
   </table>
   <div class="row" style="margin-top: 10px">
-    <button onclick={addSlot}>Zeit hinzufügen</button>
+    <button onclick={addSlot}>Tag hinzufügen</button>
   </div>
 
   {#if prefs}
@@ -226,5 +225,5 @@
   }
   .hint { font-size: 0.8rem; margin: 0 0 10px; }
   table.grid td { padding: 4px 2px; }
-  table.grid select, table.grid input[type='time'] { padding: 5px 4px; }
+  table.grid select { padding: 5px 4px; }
 </style>

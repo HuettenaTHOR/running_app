@@ -35,7 +35,7 @@ Stand: 2026-11-30
 
 ### 3.2 Verfügbarkeit (Einstellungen)
 - Läufe pro Woche (z. B. 3–4).
-- Gemeinsame Wochentage mit Uhrzeit (z. B. Di 18:30, Do 18:30, So 09:00).
+- Gemeinsame Trainingstage (z. B. Di, Do, So). Keine Uhrzeiten: Einheiten hängen nur am Tag.
 - Tag für den langen Lauf.
 - Optional pro Person: Solo-Tage für Zusatzumfänge.
 - Pro Person ein Freitextfeld für Einschränkungen und feste Termine außerhalb von Strava (z. B. „Handball Di + Do“, „Knie nach >15 km empfindlich“).
@@ -90,7 +90,8 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 ## 6. Soll/Ist-Abgleich (deterministisch)
 
 ### 6.1 Zuordnung
-- Automatisch: Lauf-Aktivität am selben Tag (Datum der Einheit, ggf. nach Kalender-Verschiebung) → geplante Einheit.
+- Automatisch: Lauf-Aktivität am selben Tag (Datum der Einheit, ggf. nach Verschiebung) → geplante Einheit. Mehrere am selben Tag: Paare mit der ähnlichsten Distanz.
+- Einheiten lassen sich in der App auf einen anderen Tag im selben Block verschieben.
 - Mehrere Kandidaten oder keine Einheit an dem Tag → manuelle Zuordnung in der App.
 - Ungeplante Läufe zählen als **Extra** ins Wochenvolumen.
 
@@ -113,7 +114,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 
 - **Ein geteilter Google-Kalender „Lauftraining“**, OAuth einmalig über Frederiks Account, mit Hannah geteilt (Schreibrecht).
 - Apple: Google-Konto in der iOS-Kalender-App hinzufügen, dann funktioniert dort auch das Verschieben in beide Richtungen.
-- **App → Kalender:** Ein Termin pro Einheit. Titel z. B. „Lauf: 10 km locker (Z2)“, Beschreibung mit Zielwerten pro Person und Struktur. Solo-Extras ebenfalls als Termin, mit Personenname im Titel.
+- **App → Kalender:** Ein ganztägiger Termin pro Einheit. Titel z. B. „Lauf: 10 km locker (Z2)“, Beschreibung mit Zielwerten pro Person und Struktur. Solo-Extras ebenfalls als Termin, mit Personenname im Titel.
 - **Kalender → App:** Polling (z. B. alle 15 min, inkrementell über `syncToken`).
   - Termin verschoben → neues Datum der Einheit übernehmen.
   - Termin gelöscht → Einheit `skipped`.
@@ -153,11 +154,11 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 athlete          id, name, strava_athlete_id, strava_tokens, hr_zones (json),
                  constraints_text, solo_days (json)
 goal             id, name, race_date, distance_m, target_time_s, is_active
-availability     id, weekday, time, is_long_run, athlete_id (null = gemeinsam)
+availability     id, weekday, is_long_run, athlete_id (null = gemeinsam)
 macro_plan       id, goal_id, created_at, model, raw_json, rationale, is_current
 block            id, macro_plan_id, idx, start_date, end_date, focus, targets (json),
                  status (draft|active|done), review_text
-session          id, block_id, date, time, type, title, structure (json), is_test,
+session          id, block_id, date, type, title, structure (json), is_test,
                  status_shared, gcal_event_id, athlete_id (null = gemeinsam, sonst Solo-Extra)
 session_target   session_id, athlete_id, hr_min, hr_max, pace_min_s_km, pace_max_s_km,
                  distance_m, duration_s

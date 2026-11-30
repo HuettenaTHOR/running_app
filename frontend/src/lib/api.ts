@@ -19,7 +19,6 @@ export type Goal = {
 export type Slot = {
   id?: number;
   weekday: number; // 0 = Montag
-  time: string; // HH:MM
   is_long_run: boolean;
   athlete_id: number | null;
 };
@@ -126,7 +125,6 @@ export type Target = {
 export type PlannedSession = {
   id: number;
   date: string;
-  time: string;
   kind: string;
   title: string;
   description: string;
@@ -182,6 +180,7 @@ export const plan = {
   generateBlock: (id: number, feedback: string | null) =>
     request<Job>('POST', `/plan/blocks/${id}/generate`, { feedback }),
   confirmBlock: (id: number) => request<Block>('POST', `/plan/blocks/${id}/confirm`),
+  moveSession: (id: number, date: string) => request<{ ok: boolean }>('PATCH', `/plan/sessions/${id}`, { date }),
   setResult: (sessionId: number, athleteId: number, body: { activity_id?: number; skipped?: boolean }) =>
     request<{ ok: boolean }>('PUT', `/plan/sessions/${sessionId}/results/${athleteId}`, body),
   resetResult: (sessionId: number, athleteId: number) =>

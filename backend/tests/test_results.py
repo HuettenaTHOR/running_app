@@ -43,7 +43,7 @@ def run(id: int, athlete_id: int, day: date, hour: int = 18, km: float = 8.0, hr
 
 
 def sess(**kw) -> TrainingSession:
-    base = dict(block_id=1, time="18:30", kind="easy", title="Locker", distance_km=8.0, hr_zone=2, steps=[])
+    base = dict(block_id=1, kind="easy", title="Locker", distance_km=8.0, hr_zone=2, steps=[])
     return TrainingSession(**(base | kw))
 
 
@@ -111,11 +111,15 @@ def test_test_run_only_checks_completion():
 # --- Zuordnung --------------------------------------------------------------
 
 
-def test_auto_match_picks_closest_time_same_day():
-    a, b = sess(id=1, date=TODAY, time="07:00"), sess(id=2, date=TODAY, time="18:30")
-    morning, evening, other_day = run(10, 1, TODAY, hour=7), run(11, 1, TODAY, hour=19), run(12, 1, TODAY - timedelta(days=1))
-    m = results.auto_match([a, b], [evening, morning, other_day])
+def test_auto_match_same_day_by_closest_distance():
+    short, long = sess(id=1, date=TODAY, distance_km=4.0), sess(id=2, date=TODAY, distance_km=12.0)
+    r_short, r_long = run(10, 1, TODAY, hour=19, km=4.2), run(11, 1, TODAY, hour=7, km=11.5)
+    other_day = run(12, 1, TODAY - timedelta(days=1))
+    m = results.auto_match([short, long], [r_short, other_day, r_long])
     assert m[1].id == 10 and m[2].id == 11
+    # mehr Läufe als Einheiten: der kürzere bleibt Extra
+    m = results.auto_match([long], [r_short, r_long])
+    assert m == {2: r_long}
 
 
 @pytest.fixture
@@ -131,7 +135,7 @@ def plan(engine):
         s.add(sess(id=1, date=TODAY - timedelta(days=2)))
         s.add(sess(id=2, date=TODAY - timedelta(days=1)))
         s.add(sess(id=3, date=TODAY + timedelta(days=1)))
-        s.add(sess(id=4, date=TODAY - timedelta(days=1), time="07:00", athlete_id=1, title="Solo"))
+        s.add(sess(id=4, date=TODAY - timedelta(days=1), athlete_id=1, title="Solo", distance_km=5.0))
         s.add(run(100, 1, TODAY - timedelta(days=2)))
         s.add(run(101, 1, TODAY - timedelta(days=1), hour=7, km=5))
         s.add(run(102, 2, TODAY - timedelta(days=2), km=6))
@@ -186,7 +190,7 @@ def test_plan_api_contains_results_and_stats(client, plan):
     f = next(t for t in by_id[1]["targets"] if t["athlete_id"] == 1)
     assert f["result"]["status"] == "done" and f["result"]["distance_km"] == 8.0
     stats = {x["athlete_id"]: x for x in b["stats"]}
-    assert stats[1] == {"athlete_id": 1, "due": 3, "done": 1, "partial": 1, "missed": 1, "skipped": 0}  # Solo 5 statt 8 km
+    assert stats[1] == {"athlete_id": 1, "due": 3, "done": 2, "partial": 0, "missed": 1, "skipped": 0}
     assert stats[2]["partial"] == 1 and stats[2]["missed"] == 1
 
 
@@ -207,3 +211,18 @@ def test_week_summary_and_activity_titles(client, plan):
     assert weeks[2]["extra_km"] in (4.0, 0.0)  # Extra-Lauf kann in der Vorwoche liegen
     acts = {a["id"]: a for a in client.get("/api/activities", params={"athlete_id": 2}).json()}
     assert acts[102]["session_title"] == "Locker" and acts[103]["session_title"] is None
+
+
+def test_move_session_within_block(client, plan):
+    with Session(plan) as s:
+        results.recompute(s, TODAY)
+    # Einheit 2 (gestern, verpasst) auf vorgestern schieben: dort liegt nur Lauf 100 (8 km),
+    # der jetzt der längeren Einheit zugeordnet wird
+    r = client.patch("/api/plan/sessions/3", json={"date": (TODAY - timedelta(days=3)).isoformat()})
+    assert r.status_code == 200
+    b = client.get("/api/plan").json()["blocks"][0]
+    moved = next(x for x in b["sessions"] if x["id"] == 3)
+    h = next(t for t in moved["targets"] if t["athlete_id"] == 2)
+    assert h["result"]["activity_id"] == 103  # Hannahs Lauf vom Tag zuvor passt jetzt
+    out = client.patch("/api/plan/sessions/3", json={"date": (TODAY + timedelta(days=30)).isoformat()})
+    assert out.status_code == 400 and "innerhalb des Blocks" in out.json()["detail"]

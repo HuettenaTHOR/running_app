@@ -1,4 +1,3 @@
-import re
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -88,21 +87,13 @@ def put_goal(body: GoalIn, s: Session = SessionDep):
 
 class SlotIn(BaseModel):
     weekday: int = Field(ge=0, le=6)
-    time: str
     is_long_run: bool = False
     athlete_id: int | None = None
-
-    @field_validator("time")
-    @classmethod
-    def _time(cls, v):
-        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-            raise ValueError("Format HH:MM")
-        return v
 
 
 @router.get("/availability", response_model=list[AvailabilitySlot])
 def get_availability(s: Session = SessionDep):
-    q = select(AvailabilitySlot).order_by(AvailabilitySlot.weekday, AvailabilitySlot.time)
+    q = select(AvailabilitySlot).order_by(AvailabilitySlot.weekday, AvailabilitySlot.athlete_id)
     return s.scalars(q).all()
 
 
@@ -110,6 +101,8 @@ def get_availability(s: Session = SessionDep):
 def put_availability(body: list[SlotIn], s: Session = SessionDep):
     if sum(1 for x in body if x.is_long_run and x.athlete_id is None) > 1:
         raise HTTPException(422, "Nur ein gemeinsamer langer Lauf pro Woche")
+    if len({(x.weekday, x.athlete_id) for x in body}) < len(body):
+        raise HTTPException(422, "Jeder Tag nur einmal pro Person bzw. gemeinsam")
     s.execute(delete(AvailabilitySlot))
     for x in body:
         s.add(AvailabilitySlot(**x.model_dump()))

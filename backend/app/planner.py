@@ -31,7 +31,6 @@ log = logging.getLogger(__name__)
 MODEL = "claude-opus-5-5"
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 PACE_RE = re.compile(r"^(\d{1,2}):([0-5]\d)$")
-TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class PlanningError(Exception):
@@ -72,7 +71,6 @@ class TargetOut(BaseModel):
 
 class SessionOut(BaseModel):
     date: date
-    time: str
     kind: Literal["easy", "long", "intervals", "tempo", "recovery", "strides", "test", "race"]
     title: str
     description: str
@@ -160,13 +158,13 @@ def _block_prompt(ctx: dict, macro: MacroPlan, blocks: list[Block], block: Block
         json.dumps(overview, ensure_ascii=False, indent=1),
         "",
         f"Aufgabe: Plane alle Einheiten für Block {block.idx + 1} '{block.name}' vom {block.start_date.isoformat()} bis {block.end_date.isoformat()}.",
-        "Verfügbare Termine in diesem Zeitraum (JSON, 'who' = gemeinsam oder Slug der Person für Solo-Termine):",
+        "Verfügbare Trainingstage in diesem Zeitraum (JSON, 'who' = gemeinsam oder Slug der Person für Solo-Tage):",
         json.dumps(slots, ensure_ascii=False),
         "",
         "Regeln:",
         f"- Gemeinsame Einheiten (solo_athlete = null) nur auf gemeinsamen Terminen, {ctx['preferences']['runs_per_week']} pro Woche (in Entlastungswochen auch weniger). Der lange Lauf liegt auf dem Termin mit long_run = true.",
         "- Solo-Zusätze (solo_athlete = Slug) nur auf Solo-Terminen dieser Person und nur, wenn sie sinnvoll sind.",
-        "- date und time müssen einem verfügbaren Termin entsprechen.",
+        "- date muss ein verfügbarer Trainingstag sein. Pro Person höchstens eine Einheit pro Tag.",
         (
             "- Das ist der letzte Block: Der Wettkampf selbst ist die letzte Einheit (kind = race) am Wettkampftag."
             if is_last
@@ -235,7 +233,7 @@ def _context(s: Session, today: date) -> dict:
     goal = s.scalars(select(Goal).where(Goal.is_active)).first()
     if not goal:
         raise PlanningError("Kein Ziel gesetzt")
-    slots = s.scalars(select(AvailabilitySlot).order_by(AvailabilitySlot.weekday, AvailabilitySlot.time)).all()
+    slots = s.scalars(select(AvailabilitySlot).order_by(AvailabilitySlot.weekday)).all()
     if not any(x.athlete_id is None for x in slots):
         raise PlanningError("Bitte zuerst gemeinsame Trainingszeiten in den Einstellungen eintragen")
     athletes = s.scalars(select(Athlete).order_by(Athlete.id)).all()
@@ -256,7 +254,6 @@ def _context(s: Session, today: date) -> dict:
         "availability": [
             {
                 "weekday": WEEKDAYS[x.weekday],
-                "time": x.time,
                 "long_run": x.is_long_run,
                 "who": "gemeinsam" if x.athlete_id is None else by_id[x.athlete_id],
             }
@@ -272,12 +269,11 @@ def _slots_in_range(s: Session, start: date, end: date) -> list[dict]:
     out = []
     d = start
     while d <= end:
-        for x in sorted((x for x in slots if x.weekday == d.weekday()), key=lambda x: x.time):
+        for x in sorted((x for x in slots if x.weekday == d.weekday()), key=lambda x: x.athlete_id or 0):
             out.append(
                 {
                     "date": d.isoformat(),
                     "weekday": WEEKDAYS[d.weekday()],
-                    "time": x.time,
                     "long_run": x.is_long_run,
                     "who": "gemeinsam" if x.athlete_id is None else slugs[x.athlete_id],
                 }
@@ -376,8 +372,6 @@ def _validate_sessions(out: BlockPlanOut, block: Block, slugs: set[str]) -> None
     for x in out.sessions:
         if not block.start_date <= x.date <= block.end_date:
             errors.append(f"{x.title}: Datum {x.date} außerhalb des Blocks")
-        if not TIME_RE.match(x.time):
-            errors.append(f"{x.title}: Uhrzeit '{x.time}' ungültig")
         if x.solo_athlete is not None and x.solo_athlete not in slugs:
             errors.append(f"{x.title}: unbekannte Person '{x.solo_athlete}'")
         if x.hr_zone is not None and not 1 <= x.hr_zone <= 5:
@@ -413,11 +407,10 @@ def generate_block(s: Session, block_id: int, today: date, feedback: str | None 
         s.execute(delete(SessionTarget).where(SessionTarget.session_id.in_(old_ids)))
         s.execute(delete(TrainingSession).where(TrainingSession.id.in_(old_ids)))
 
-    for orig, x in sorted(enumerate(out.sessions), key=lambda p: (p[1].date, p[1].time)):
+    for orig, x in sorted(enumerate(out.sessions), key=lambda p: p[1].date):
         ts = TrainingSession(
             block_id=block.id,
             date=x.date,
-            time=x.time,
             kind=x.kind,
             title=x.title,
             description=x.description,
