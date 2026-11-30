@@ -1,0 +1,196 @@
+# SPEC – KI-Laufplaner
+
+Selbst gehostete Web-App (PWA), die für zwei Läufer (Frederik, Hannah) einen **gemeinsamen**, KI-generierten Trainingsplan auf ein Wettkampfziel erstellt, Strava-Daten damit abgleicht und den Plan mit einem Google-Kalender synchronisiert.
+
+Stand: 2026-11-30
+
+---
+
+## 1. Rahmen
+
+| Thema | Entscheidung |
+|---|---|
+| Nutzer | 2 Profile: Frederik, Hannah. Kein Login. |
+| Zugang | Ausschließlich über Tailscale. Profilwechsel per Dropdown (wechselt nur die Ansicht). |
+| Hosting | Raspberry Pi 4 (4 GB), Docker Compose. |
+| Client | PWA, mobil optimiert. HTTPS über `tailscale serve` (nötig für Service Worker + Google OAuth). |
+| Sprache | UI und KI-Texte Deutsch. Code, DB, Bezeichner Englisch. |
+| Backup | Keins. Strava-Daten sind jederzeit neu ladbar. |
+| KI-Budget | Claude API (~20 $). Keine Kostenanzeige, kein Limit. |
+
+## 2. Tech-Stack
+
+- **Backend:** Python, FastAPI, SQLite (SQLAlchemy oder SQLModel), APScheduler für Hintergrundjobs.
+- **Frontend:** Svelte (Vite), statisch vom Backend ausgeliefert, PWA-Manifest + Service Worker.
+- **KI:** Anthropic Python SDK. Opus für Makro- und Blockplanung, ein günstiges Modell (Haiku/Sonnet) für den Chat. Strukturierte Ausgaben (JSON-Schema / Tool-Use).
+- **Integrationen:** Strava API v3, Google Calendar API.
+- **Deployment:** Ein Container (Backend + gebautes Frontend), SQLite-Datei auf einem Volume. Secrets per `.env`.
+
+## 3. Domäne
+
+### 3.1 Ziel (Goal)
+- Ein aktives **Team-Ziel**: Name, Datum, Distanz, Zielzeit. Konfigurierbar.
+- Aktuell: **Halbmarathon Köln, 03.10.2027, Zielzeit < 2:10:00** (für beide).
+- Im Datenmodell sind mehrere Ziele möglich, aktiv ist immer nur eins.
+
+### 3.2 Verfügbarkeit (Einstellungen)
+- Läufe pro Woche (z. B. 3–4).
+- Gemeinsame Wochentage mit Uhrzeit (z. B. Di 18:30, Do 18:30, So 09:00).
+- Tag für den langen Lauf.
+- Optional pro Person: Solo-Tage für Zusatzumfänge.
+- Pro Person ein Freitextfeld für Einschränkungen und feste Termine außerhalb von Strava (z. B. „Handball Di + Do“, „Knie nach >15 km empfindlich“).
+
+### 3.3 Gemeinsamer Plan
+- **Ein Makroplan**: Phasen/Blöcke bis zum Wettkampf, je Block mit Dauer (z. B. 6 Wochen), Fokus (z. B. „Grundlage Zone 2“) und Leistungszielen.
+- **Blöcke** enthalten **Einheiten** (Sessions). Jede Einheit gibt es einmal für beide, mit:
+  - gemeinsamer Struktur: Datum/Uhrzeit, Typ (locker, lang, Intervall, Tempo, Test, …), Dauer bzw. Distanz, Intervallstruktur;
+  - **Zielwerten pro Person**: HF-Bereich (aus den individuellen Zonen), optional Pace-Bereich (bei Intervallen/Tempo individuell);
+  - optionalen **Solo-Extras pro Person** (z. B. „+15 min auslaufen“, zusätzliche Solo-Einheit), falls einer deutlich fitter ist.
+- Grundsatz: **Zusammen laufen hat Vorrang.** Leichte Zonenabweichungen bei gemeinsamen Läufen werden toleriert und als Hinweis angezeigt.
+- Pro Block wird **ein Testlauf** eingeplant (z. B. 5 km / 10 km, später Testwettkampf), gemeinsam gelaufen, pro Person ausgewertet.
+
+### 3.4 HF-Zonen
+- Initial aus Strava (`GET /athlete/zones`), pro Person in den Einstellungen überschreibbar.
+- Frederik und Hannah messen beide Puls (Gurt bzw. Uhr).
+
+## 4. KI-Komponenten
+
+Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine Floskeln, keine Emojis. Die KI plant und interpretiert, **gerechnet wird im Code**.
+
+### 4.1 Makroplaner (Opus)
+- **Auslöser:** Anlegen bzw. Ändern des Ziels; auf Wunsch; wenn ein Block klar verfehlt oder übertroffen wurde (Vorschlag, nicht automatisch).
+- **Input:** Ziel, Verfügbarkeit, pro Person eine Zusammenfassung der **letzten 6 Monate** aus Strava (Wochenumfang, längster Lauf, Pace @ Zone 2, Best Efforts, andere Sportarten als Belastung), Freitext zu Einschränkungen.
+- **Output (JSON):** Liste der Blöcke mit Start/Ende, Fokus, Leistungszielen, Kurzbegründung.
+
+### 4.2 Blockplaner (Opus)
+- **Auslöser:** Beim Anlegen des Ziels für Block 1; danach automatisch **2–3 Tage vor Blockende** für den nächsten Block.
+- **Input:** Makroplan, Fokus des neuen Blocks, deterministische Auswertung des alten Blocks pro Person (Erfüllungsquote, Umfang Soll/Ist, Pace-@-Zone-Trend, Testergebnis), andere Belastungen, Verfügbarkeit, Freitext.
+- **Output (JSON):** Einheiten mit Struktur, Zielwerten pro Person, Solo-Extras, Testlauf.
+- Ergebnis ist ein **Entwurf**. Er wird erst nach Bestätigung in der App aktiv und in den Kalender geschrieben.
+
+### 4.3 Chat (günstiges Modell)
+- Für kleine Anpassungen: „Einheit auf Donnerstag“, „Woche 20 % weniger, erkältet“, „Hannah krank bis Mittwoch“, „Intervall durch lockeren Lauf ersetzen“.
+- Arbeitet per Tool-Use **nur auf Einheiten des aktuellen Blocks** (verschieben, ändern, streichen – für beide oder eine Person).
+- Jede Änderung wird als **Vorschau** angezeigt und erst nach Klick übernommen. Danach erfolgt der Kalender-Sync.
+- Größere Umplanungen laufen nicht über den Chat, sondern über den Blockplaner.
+- Chat-Verlauf wird gespeichert (gemeinsam, mit Absender-Profil).
+
+## 5. Strava-Integration
+
+- **Eine Strava-API-App pro Profil** (Strava begrenzt neue Apps auf einen Athleten). Client-ID/Secret pro Profil in `.env`.
+- OAuth-Callback-Domain: Tailscale-Hostname (`<pi>.<tailnet>.ts.net`).
+- Scopes: `read`, `activity:read_all`, `profile:read_all`.
+- **Sync:** stündliches Polling (APScheduler) + manueller Sync-Button. Kein Webhook (Pi ist nicht öffentlich erreichbar).
+- **Initialer Import:** letzte 6 Monate inkl. Streams, gedrosselt gemäß Rate-Limit (100 Requests / 15 min, 1000 / Tag pro App).
+- Pro Aktivität gespeichert: Metadaten (Typ, Start, Distanz, Bewegungszeit, Höhenmeter, Ø-HF), Best Efforts, Streams (`time`, `heartrate`, `velocity_smooth`, `moving`).
+- **Alle Sportarten** werden importiert. Läufe gehen in den Soll/Ist-Vergleich, alle anderen (Rolle, Handball, Gym, …) nur als Belastung in die Planung und in die Wochenübersicht.
+
+## 6. Soll/Ist-Abgleich (deterministisch)
+
+### 6.1 Zuordnung
+- Automatisch: Lauf-Aktivität am selben Tag (Datum der Einheit, ggf. nach Kalender-Verschiebung) → geplante Einheit.
+- Mehrere Kandidaten oder keine Einheit an dem Tag → manuelle Zuordnung in der App.
+- Ungeplante Läufe zählen als **Extra** ins Wochenvolumen.
+
+### 6.2 Bewertung pro Person und Einheit
+- **Erfüllt**, wenn ≥ 80 % der Zeit im Ziel-HF-Bereich **und** ≥ 90 % der Soll-Distanz bzw. -Dauer erreicht sind. Schwellen sind konfigurierbar.
+- Intervalle/Tempo: Pace der Belastungsabschnitte gegen den Ziel-Pace-Bereich.
+- Status: `planned`, `done`, `partial`, `missed`, `skipped` (bewusst ausgelassen, z. B. krank).
+- Ohne Aktion gilt eine vergangene Einheit pro Person als `missed`.
+
+### 6.3 Kennzahlen
+- **Pace @ Zone:** pro Person und Woche die Median-Pace in Zone 2 (optional 3/4). Die ersten 10 Minuten und Pausen (`moving = false`) werden ignoriert.
+- **HM-Prognose:** Riegel-Formel (`T2 = T1 · (D2/D1)^1.06`) aus Testläufen (Hauptquelle) und Strava Best Efforts (Zusatzpunkte).
+- Block-Erfüllungsquote, Wochenumfang Soll/Ist.
+
+## 7. Kalender-Sync (Google)
+
+- **Ein geteilter Google-Kalender „Lauftraining“**, OAuth einmalig über Frederiks Account, mit Hannah geteilt (Schreibrecht).
+- Apple: Google-Konto in der iOS-Kalender-App hinzufügen, dann funktioniert dort auch das Verschieben in beide Richtungen.
+- **App → Kalender:** Ein Termin pro Einheit. Titel z. B. „Lauf: 10 km locker (Z2)“, Beschreibung mit Zielwerten pro Person und Struktur. Solo-Extras ebenfalls als Termin, mit Personenname im Titel.
+- **Kalender → App:** Polling (z. B. alle 15 min, inkrementell über `syncToken`).
+  - Termin verschoben → neues Datum der Einheit übernehmen.
+  - Termin gelöscht → Einheit `skipped`.
+- Ein neuer Blockentwurf erzeugt einen Termin „Neuen Trainingsblock bestätigen“.
+- **Hinweis:** Die Google-OAuth-App muss auf „In Produktion“ gestellt werden (unverifiziert reicht für den Eigengebrauch). Im Testmodus laufen Refresh-Tokens nach 7 Tagen ab.
+
+## 8. UI
+
+### 8.1 Designprinzipien
+- Funktional, angelehnt an Trainingslogs: dichte Informationen, Zahlen im Vordergrund, tabellarische Ansichten.
+- Neutrale Palette, Hell- und Dunkelmodus. **Farbe nur mit Bedeutung:** HF-Zonen, erfüllt/teilweise/verfehlt, Personen in Diagrammen.
+- Systemschrift, Zahlen mit `font-variant-numeric: tabular-nums`.
+- **Nicht:** Gradients, Emojis, Glassmorphism, „✨ AI“-Badges, Hero-Texte, Deko-Illustrationen.
+- Eigene, schlichte Komponenten, keine schwere UI-Library.
+
+### 8.2 Screens
+**Start** (von oben nach unten):
+1. **Heute:** Einheit mit Zielwerten des gewählten Profils. Nach dem Lauf Soll/Ist für beide.
+2. **Diese Woche:** 7 Zeilen, je Tag die Einheit + Status pro Person, Umfang Soll/Ist (inkl. Extras und anderer Sportarten).
+3. **Block-Fortschritt:** Block X/Y, Fokus, Erfüllungsquote pro Person.
+4. **Fortschritt:**
+   - HM-Prognose über die Zeit vs. Ziellinie 2:10 (beide Personen).
+   - Pace @ Zone 2 pro Woche (Zone 3/4 zuschaltbar, beide Personen, schneller = oben).
+5. Banner, wenn ein Blockentwurf auf Bestätigung wartet.
+
+**Plan:** Makroplan (Blöcke als Zeitleiste), Blockdetail mit allen Einheiten, Blockentwurf bestätigen/verwerfen.
+
+**Verlauf:** Aktivitätenliste pro Person, Detail mit Zuordnung (manuell änderbar) und Zonenverteilung.
+
+**Chat:** Verlauf, Eingabe, Änderungsvorschläge mit „Übernehmen“/„Verwerfen“.
+
+**Einstellungen:** Ziel, Verfügbarkeit, HF-Zonen pro Person, Freitext pro Person, Bewertungsschwellen, Strava verbinden (pro Profil), Google-Kalender verbinden, Sync-Status.
+
+## 9. Datenmodell (Entwurf)
+
+```
+athlete          id, name, strava_athlete_id, strava_tokens, hr_zones (json),
+                 constraints_text, solo_days (json)
+goal             id, name, race_date, distance_m, target_time_s, is_active
+availability     id, weekday, time, is_long_run, athlete_id (null = gemeinsam)
+macro_plan       id, goal_id, created_at, model, raw_json, rationale, is_current
+block            id, macro_plan_id, idx, start_date, end_date, focus, targets (json),
+                 status (draft|active|done), review_text
+session          id, block_id, date, time, type, title, structure (json), is_test,
+                 status_shared, gcal_event_id, athlete_id (null = gemeinsam, sonst Solo-Extra)
+session_target   session_id, athlete_id, hr_min, hr_max, pace_min_s_km, pace_max_s_km,
+                 distance_m, duration_s
+activity         id (strava), athlete_id, sport_type, start_time, distance_m,
+                 moving_time_s, elevation_m, avg_hr, best_efforts (json), streams (json/blob)
+session_result   session_id, athlete_id, activity_id, time_in_zone_pct, distance_pct,
+                 status, is_manual
+chat_message     id, athlete_id, role, content, created_at
+plan_change      id, chat_message_id, payload (json), status (proposed|applied|rejected)
+sync_state       key, value   (Strava last sync pro Athlet, Google syncToken, …)
+```
+
+## 10. Hintergrundjobs
+
+| Job | Intervall |
+|---|---|
+| Strava-Sync (beide Profile) | stündlich + manuell |
+| Abgleich neuer Aktivitäten | nach jedem Strava-Sync |
+| Google-Kalender einlesen | alle 15 min |
+| Status `missed` setzen | täglich nachts |
+| Blockplaner auslösen | täglich prüfen: Blockende in ≤ 3 Tagen und kein Entwurf vorhanden |
+
+## 11. Umsetzung in Etappen
+
+1. **Grundgerüst:** FastAPI + SQLite + Svelte-PWA, Profile, Einstellungen, Docker Compose, Deployment auf dem Pi mit `tailscale serve`.
+2. **Strava:** OAuth pro Profil, initialer Import (6 Monate inkl. Streams), Polling, Verlauf-Ansicht.
+3. **Ziel & KI-Planung:** Ziel/Verfügbarkeit erfassen, 6-Monats-Zusammenfassung, Makroplaner, Blockplaner (Entwurf → Bestätigung), Plan-Ansichten.
+4. **Soll/Ist:** Zuordnung, Bewertung, Start-Screen (Heute, Woche, Block).
+5. **Google-Kalender:** Schreiben, Einlesen von Verschiebungen/Löschungen, Bestätigungstermin.
+6. **Chat:** Tool-Use auf aktuellen Block, Vorschau/Übernehmen, Kalender-Sync.
+7. **Fortschritt:** HM-Prognose und Pace-@-Zone-Diagramme.
+
+## 12. Bewusst nicht im Umfang
+
+- Login / Nutzerverwaltung, mehr als zwei Profile
+- Strava-Webhooks, öffentlicher Zugang
+- iCloud/CalDAV-Anbindung (läuft über das Google-Konto)
+- Push-Benachrichtigungen
+- Export auf Uhren (Garmin/Coros)
+- Backup
+- Kostenanzeige / Budgetlimit
+- Erfassung von Aktivitäten, die nicht auf Strava landen (nur als Freitext)
