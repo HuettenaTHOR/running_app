@@ -145,8 +145,40 @@ def test_connect_redirects_to_strava(client):
     assert q["client_id"] == ["cid"] and q["state"] == ["frederik"]
     assert "activity:read_all" in q["scope"][0]
     assert q["redirect_uri"][0].endswith("/api/strava/callback")
-    # Hannah hat keine Zugangsdaten
+    # Hannah ohne eigene App nutzt Frederiks App
+    r = client.get("/api/strava/hannah/connect", follow_redirects=False)
+    q = parse_qs(urlparse(r.headers["location"]).query)
+    assert q["client_id"] == ["cid"] and q["state"] == ["hannah"]
+
+
+def test_no_strava_app_at_all(client, monkeypatch):
+    monkeypatch.setattr(strava.settings, "strava_frederik_client_id", "")
     assert client.get("/api/strava/hannah/connect", follow_redirects=False).status_code == 400
+
+
+def test_own_app_takes_precedence(monkeypatch):
+    monkeypatch.setattr(strava.settings, "strava_hannah_client_id", "hid")
+    monkeypatch.setattr(strava.settings, "strava_hannah_client_secret", "hsecret")
+    assert strava.settings.strava_credentials("hannah") == ("hid", "hsecret")
+    assert strava.settings.strava_credentials("frederik") == ("cid", "secret")
+
+
+def test_shared_app_shares_request_budget(engine):
+    with Session(engine) as s:
+        for athlete_id in (1, 2):
+            s.add(StravaToken(athlete_id=athlete_id, access_token="at", refresh_token="rt", expires_at=int(time.time()) + 3600))
+        s.commit()
+    fake = FakeStrava()
+    created = []
+
+    def factory():
+        c = fake.factory()()
+        created.append(c)
+        return c
+
+    strava.sync_all(engine, factory)
+    assert len(created) == 1  # beide Profile über dieselbe App -> ein Budget
+    assert created[0].used == len(fake.calls)
 
 
 @pytest.fixture
@@ -171,7 +203,7 @@ def test_callback_stores_token_zones_and_syncs(client, engine, fake_api):
 
     status = {x["athlete_id"]: x for x in client.get("/api/strava/status").json()}
     assert status[1]["connected"] and status[1]["activities"] == 2 and status[1]["pending_details"] == 0
-    assert not status[2]["connected"] and not status[2]["configured"]
+    assert not status[2]["connected"] and status[2]["configured"]  # über Frederiks App
 
     acts = client.get("/api/activities", params={"athlete_id": 1}).json()
     assert [a["id"] for a in acts] == [102, 101]

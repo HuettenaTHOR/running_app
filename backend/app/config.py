@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     static_dir: str = "../frontend/dist"
     enable_scheduler: bool = True
 
-    # Eine Strava-API-App pro Profil (Strava erlaubt neuen Apps nur einen Athleten)
+    # Strava-API-Apps; ein Profil ohne eigene App nutzt die der anderen Person
     strava_frederik_client_id: str = ""
     strava_frederik_client_secret: str = ""
     strava_hannah_client_id: str = ""
@@ -17,10 +17,20 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = ""
 
-    def strava_credentials(self, slug: str) -> tuple[str, str] | None:
+    def _own_strava_app(self, slug: str) -> tuple[str, str] | None:
         cid = getattr(self, f"strava_{slug}_client_id", "")
         secret = getattr(self, f"strava_{slug}_client_secret", "")
         return (cid, secret) if cid and secret else None
+
+    def strava_credentials(self, slug: str) -> tuple[str, str] | None:
+        """Eigene Strava-App des Profils, sonst die App der anderen Person mitnutzen.
+
+        Für eine eigene App braucht man ein Strava-Abo; zum Autorisieren einer fremden
+        App nicht. Eine App kann bis zu 10 Athleten bedienen.
+        """
+        return self._own_strava_app(slug) or next(
+            (c for other in ("frederik", "hannah") if (c := self._own_strava_app(other))), None
+        )
 
 
 settings = Settings()

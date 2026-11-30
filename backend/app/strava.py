@@ -266,10 +266,17 @@ def sync_all(engine: Engine, client_factory=default_client) -> bool:
     if not _lock.acquire(blocking=False):
         return False
     try:
+        # Ein Client (und damit ein Request-Budget) pro Strava-App: teilen sich zwei
+        # Profile eine App, teilen sie sich auch deren Rate-Limit.
+        clients: dict[str, StravaClient] = {}
         with Session(engine) as s:
             for athlete in s.scalars(select(Athlete).order_by(Athlete.id)).all():
                 if s.get(StravaToken, athlete.id):
-                    sync_athlete(s, client_factory(), athlete)
+                    creds = settings.strava_credentials(athlete.slug)
+                    key = creds[0] if creds else athlete.slug
+                    if key not in clients:
+                        clients[key] = client_factory()
+                    sync_athlete(s, clients[key], athlete)
         return True
     finally:
         _lock.release()

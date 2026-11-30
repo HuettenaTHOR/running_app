@@ -78,7 +78,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 
 ## 5. Strava-Integration
 
-- **Eine Strava-API-App pro Profil** (Strava begrenzt neue Apps auf einen Athleten). Client-ID/Secret pro Profil in `.env`.
+- **Eine gemeinsame Strava-API-App (Frederik).** Eine eigene App braucht seit Juni 2026 ein Strava-Abo, das Autorisieren einer fremden App nicht. Hannah verbindet sich deshalb mit Frederiks App (Athletenlimit der App auf mindestens 2 erhöhen, bis 10 ohne Prüfung). Optional kann jedes Profil eigene Zugangsdaten in `.env` bekommen. Profile auf derselben App teilen sich deren Rate-Limit.
 - OAuth-Callback-Domain: Tailscale-Hostname (`<pi>.<tailnet>.ts.net`).
 - Scopes: `read`, `activity:read_all`, `profile:read_all`.
 - **Sync:** Polling alle 15 min (APScheduler) + manueller Sync-Button. Kein Webhook (Pi ist nicht öffentlich erreichbar). Pro Durchlauf max. 80 Requests je Strava-App; offene Details werden im nächsten Durchlauf fortgesetzt.
