@@ -84,6 +84,12 @@ class GoogleCalendar:
             if not page:
                 return events, data["nextSyncToken"]
 
+    def find(self, session_id: int) -> dict | None:
+        """Vorhandenen Termin einer Einheit suchen (Schutz vor Duplikaten)."""
+        params = {"privateExtendedProperty": f"{PROP}={session_id}", "maxResults": 5}
+        items = self._req("GET", self.base, params=params).json().get("items", [])
+        return next((e for e in items if e.get("status") != "cancelled"), None)
+
     def insert(self, body: dict) -> dict:
         return self._req("POST", self.base, json=body).json()
 
@@ -295,7 +301,11 @@ def push(s: Session, cal: GoogleCalendar) -> int:
         h = _hash(body)
         if x.gcal_event_id and x.gcal_hash == h:
             continue
+        # Immer denselben Termin aktualisieren; neu anlegen nur, wenn es keinen gibt
         ev = cal.update(x.gcal_event_id, body) if x.gcal_event_id else None
+        if ev is None:
+            existing = cal.find(x.id)
+            ev = cal.update(existing["id"], body) if existing else None
         if ev is None:
             ev = cal.insert(body)
         x.gcal_event_id, x.gcal_hash, x.gcal_date = ev["id"], h, x.date

@@ -74,6 +74,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
 - Arbeitet per Tool-Use **nur auf Einheiten des aktuellen Blocks** (verschieben, ändern, streichen – für beide oder eine Person).
 - Jede Änderung wird als **Vorschau** angezeigt und erst nach Klick übernommen. Danach erfolgt der Kalender-Sync.
 - Größere Umplanungen laufen nicht über den Chat, sondern über den Blockplaner.
+- Änderungen erfolgen **an der bestehenden Einheit** (gleiche ID), nie durch Löschen und Neuanlegen. So wird der zugehörige Kalendertermin aktualisiert statt dupliziert.
 - Chat-Verlauf wird gespeichert (gemeinsam, mit Absender-Profil).
 
 ## 5. Strava-Integration
@@ -120,6 +121,7 @@ Alle KI-Texte: Deutsch, sachlich, knapp (Auswertungen max. 3–5 Sätze), keine 
   - Termin verschoben → neues Datum der Einheit, Soll/Ist neu berechnet.
   - Termin gelöscht → Einheit `skipped` für alle, die sie noch nicht gelaufen sind; wird nicht neu angelegt.
   - Eigene Schreibvorgänge werden über das zuletzt geschriebene Datum erkannt und nicht als Verschiebung gewertet.
+- **Keine Duplikate:** Jede Einheit merkt sich ihre Termin-ID; Änderungen an Inhalt, Datum oder Zielwerten aktualisieren denselben Termin. Vor einem Neuanlegen wird im Kalender nach einem vorhandenen Termin der Einheit gesucht.
 - Ein neuer Blockentwurf wird in der App per Banner angezeigt (kein Kalendertermin).
 
 ## 8. UI

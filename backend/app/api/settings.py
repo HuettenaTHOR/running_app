@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, delete, select
 
-from .. import results
+from .. import gcal, results
+from ..db import engine
 from ..db import get_session
 from ..models import Athlete, AvailabilitySlot, Goal, Preferences
 
@@ -48,6 +49,7 @@ def update_athlete(athlete_id: int, body: AthleteUpdate, s: Session = SessionDep
     s.commit()
     if "hr_zone_bounds" in body.model_fields_set:
         results.recompute(s)
+        gcal.sync_in_background(engine)  # HF-Bereiche in den Terminen aktualisieren
     s.refresh(a)
     return a
 

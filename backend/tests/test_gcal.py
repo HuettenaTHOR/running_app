@@ -38,7 +38,7 @@ class FakeCalendar:
         if not token.isdigit() or int(token) > len(self.log):
             raise gcal.SyncTokenExpired()
         ids = dict.fromkeys(self.log[int(token):])
-        return [self.events[i] for i in ids], str(len(self.log))
+        return [self.events[i] for i in ids if i in self.events], str(len(self.log))
 
     def insert(self, body):
         self.n += 1
@@ -62,6 +62,13 @@ class FakeCalendar:
             self._touch(eid)
 
     # Aktionen der Nutzer im Kalender
+    def find(self, sid):
+        return next(
+            (e for e in self.events.values()
+             if (e.get("extendedProperties") or {}).get("private", {}).get(gcal.PROP) == str(sid) and e["status"] != "cancelled"),
+            None,
+        )
+
     def user_move(self, eid, d: date):
         self.events[eid]["start"] = {"date": d.isoformat()}
         self.events[eid]["end"] = {"date": (d + timedelta(days=1)).isoformat()}
@@ -260,3 +267,48 @@ def test_migration_adds_and_drops_columns(engine):
     with engine.begin() as c:
         cols = [r[1] for r in c.exec_driver_sql("PRAGMA table_info(trainingsession)")]
     assert "gcal_hash" in cols and "time" not in cols
+
+
+def live(cal):
+    return [e for e in cal.events.values() if e["status"] != "cancelled"]
+
+
+def test_content_changes_update_same_event_never_duplicate(plan):
+    cal = FakeCalendar()
+    run_sync(plan, cal)
+    eid = cal.by_session(2)["id"]
+    with Session(plan) as s:
+        x = s.get(TrainingSession, 2)
+        x.title, x.duration_min = "5x3 min", 40
+        s.get(SessionTarget, (2, 1)).pace_min_s_km = 295
+        s.get(Athlete, 2).hr_zone_bounds = [135, 155, 168, 180]
+        s.commit()
+    run_sync(plan, cal)
+    assert len(live(cal)) == 3 and cal.n == 3  # keine neuen Termine
+    ev = cal.events[eid]
+    assert ev["summary"] == "Lauf: 5x3 min" and "4:55–5:10 /km" in ev["description"]
+    assert "Hannah: HF 169–180" in ev["description"]
+
+
+def test_lost_event_id_reuses_existing_event(plan):
+    cal = FakeCalendar()
+    run_sync(plan, cal)
+    with Session(plan) as s:  # z. B. Absturz zwischen Anlegen und Speichern
+        for x in s.scalars(select(TrainingSession)).all():
+            x.gcal_event_id = x.gcal_hash = None
+        s.commit()
+    run_sync(plan, cal)
+    assert len(live(cal)) == 3 and cal.n == 3
+
+
+def test_event_deleted_by_hand_outside_sync_is_recreated_once(plan):
+    cal = FakeCalendar()
+    run_sync(plan, cal)
+    eid = cal.by_session(3)["id"]
+    del cal.events[eid]  # verschwindet ohne Eintrag in der Änderungsliste
+    with Session(plan) as s:
+        s.get(TrainingSession, 3).title = "Solo locker 5 km"
+        s.commit()
+    run_sync(plan, cal)
+    run_sync(plan, cal)
+    assert len(live(cal)) == 3
