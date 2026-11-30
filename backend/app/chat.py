@@ -60,6 +60,7 @@ Anpassungen:
 - Wenn eine Bitte unklar ist (z. B. wer krank ist oder wie lange), frag kurz nach, statt zu raten.
 
 Stil: Deutsch, sachlich, knapp, höchstens 4 Sätze oder eine kurze Liste. Keine Floskeln, keine Emojis. Sprich die Person mit Namen an, wenn es hilft.
+Nenne Einheiten in Antworten über Wochentag, Datum und Titel, nie über ihre ID.
 Format: Die App zeigt reinen Text. Kein Markdown (keine Sternchen, Rauten oder Tabellen); Aufzählungen mit "- " am Zeilenanfang."""
 
 TOOL = {

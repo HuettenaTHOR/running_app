@@ -42,7 +42,7 @@
 
 {#if data}
   <section class="block">
-    <h2>Prognose {km} km</h2>
+    <h2>Prognose für {km} km</h2>
     {#if prediction.length}
       <LineChart
         series={prediction}
@@ -88,5 +88,5 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .seg button { border: none; border-radius: 0; padding: 3px 10px; font-size: 0.8rem; background: var(--surface); }
   .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: var(--accent); color: #fff; }
+  .seg button.on { background: var(--accent); color: var(--on-accent); }
 </style>

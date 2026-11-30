@@ -78,9 +78,9 @@
 
   const STATUS: Record<PlanChangeView['status'], string> = {
     proposed: '',
-    applied: 'übernommen',
-    rejected: 'verworfen',
-    superseded: 'durch neueren Vorschlag ersetzt',
+    applied: 'Übernommen',
+    rejected: 'Verworfen',
+    superseded: 'Durch einen neueren Vorschlag ersetzt',
   };
 </script>
 
@@ -100,18 +100,18 @@
   {#each messages as m (m.id)}
     <div class="msg {m.role}" class:me={m.role === 'user' && m.athlete_id === app.profile?.id}>
       <div class="meta muted">
-        {m.role === 'user' ? nameOf(m.athlete_id) : 'Claude'} · {formatDateTime(m.created_at)}
+        <strong>{m.role === 'user' ? nameOf(m.athlete_id) : 'Claude'}</strong> {formatDateTime(m.created_at)}
       </div>
       <div class="text">{m.content}</div>
       {#if m.change}
         <div class="change" class:open={m.change.status === 'proposed'}>
-          <div class="change-head">Vorschlag: {m.change.summary}</div>
+          <div class="change-head">{m.change.summary}</div>
           <ul>
             {#each m.change.preview as line, i (i)}<li class="num">{line}</li>{/each}
           </ul>
           {#if m.change.status === 'proposed'}
             <div class="row">
-              <button class="primary" onclick={() => decide(m.change!, true)}>Übernehmen</button>
+              <button class="primary" onclick={() => decide(m.change!, true)}>Änderung übernehmen</button>
               <button onclick={() => decide(m.change!, false)}>Verwerfen</button>
             </div>
           {:else}
@@ -139,31 +139,38 @@
 </form>
 
 <style>
-  .chat { display: grid; gap: 10px; padding-bottom: 90px; }
+  .chat { display: grid; gap: 14px; padding-bottom: 100px; }
   .intro ul { margin: 6px 0; padding-left: 20px; font-size: 0.9rem; }
   .intro p { margin: 0 0 4px; }
-  .msg {
+  .msg { max-width: 92%; }
+  .msg.user {
+    justify-self: end;
     background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 8px 10px;
-    max-width: 92%;
+    border-radius: var(--r-lg) var(--r-lg) var(--r-sm) var(--r-lg);
+    padding: 10px 14px;
   }
-  .msg.user { justify-self: end; }
-  .msg.user.me { border-color: var(--accent); }
-  .msg.assistant { justify-self: start; }
-  .meta { font-size: 0.75rem; margin-bottom: 2px; }
-  .text { white-space: pre-wrap; font-size: 0.93rem; }
-  .change { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 0.88rem; }
-  .change.open { border-top-color: var(--warn); }
+  .msg.user.me { box-shadow: inset 3px 0 0 var(--series-1); }
+  .msg.assistant { justify-self: start; padding: 2px 0; }
+  .meta { font-size: var(--t-xs); margin-bottom: 3px; }
+  .meta strong { color: var(--text); font-weight: 600; margin-right: 4px; }
+  .text { white-space: pre-wrap; max-width: 62ch; }
+  .change {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    border-left: 4px solid var(--line);
+    font-size: var(--t-sm);
+  }
+  .change.open { border-left-color: var(--bib); }
   .change-head { font-weight: 600; }
-  .change ul { margin: 4px 0 8px; padding-left: 18px; }
+  .change ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 2px; }
   .small { font-size: 0.8rem; }
   .composer {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(env(safe-area-inset-bottom) + 46px);
+    bottom: calc(env(safe-area-inset-bottom) + 58px);
     display: flex;
     gap: 8px;
     padding: 8px 10px;
@@ -172,5 +179,6 @@
     max-width: 640px;
     margin: 0 auto;
   }
-  .composer textarea { flex: 1; min-height: 44px; resize: none; }
+  .composer textarea { flex: 1; min-height: 46px; resize: none; }
+  .composer button { align-self: stretch; }
 </style>

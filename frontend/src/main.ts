@@ -1,4 +1,7 @@
 import { mount } from 'svelte';
+import '@fontsource/big-shoulders-display/600';
+import '@fontsource/big-shoulders-display/800';
+import '@fontsource-variable/public-sans';
 import './app.css';
 import App from './App.svelte';
 

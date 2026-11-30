@@ -1,6 +1,6 @@
 <script lang="ts">
   import { plan as planApi, type Block, type PlannedSession } from '../lib/api';
-  import { formatDateTime, formatShortDate, isoWeek, todayIso } from '../lib/format';
+  import { formatDateTime, isoWeek, todayIso } from '../lib/format';
   import { planStore } from '../lib/plan.svelte';
   import SessionCard from '../lib/SessionCard.svelte';
   import { app } from '../lib/state.svelte';
@@ -25,7 +25,7 @@
     const out: { label: string; items: PlannedSession[]; km: number }[] = [];
     for (const x of b.sessions) {
       const { week } = isoWeek(new Date(`${x.date}T00:00:00`));
-      const label = `KW ${week}`;
+      const label = `Woche ${week}`;
       let w = out.at(-1);
       if (!w || w.label !== label) out.push((w = { label, items: [], km: 0 }));
       w.items.push(x);
@@ -34,11 +34,14 @@
     return out;
   }
 
-  function weeksBetween(a: string, b: string) {
-    return Math.round((new Date(b).getTime() - new Date(a).getTime()) / (7 * 86_400_000));
-  }
+  const span = (b: Block) => {
+    const n = Math.round((new Date(b.end_date).getTime() - new Date(b.start_date).getTime()) / (7 * 86_400_000)) + 1;
+    return n === 1 ? '1 Woche' : `${n} Wochen`;
+  };
+  const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const km = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
-  const STATUS: Record<Block['status'], string> = { planned: 'offen', draft: 'Entwurf', active: 'aktiv' };
+  const STATUS: Record<Block['status'], string> = { planned: 'Noch nicht geplant', draft: 'Entwurf', active: 'Bestätigt' };
 
   function createMacro() {
     if (data?.macro && !confirm('Bestätigte Blöcke bleiben erhalten, alle folgenden werden neu geplant. Fortfahren?')) return;
@@ -53,142 +56,193 @@
 </script>
 
 {#if job?.running}
-  <section class="block banner">
-    <strong>{job.label} …</strong>
-    <span class="muted">Das dauert etwa 1–3 Minuten.</span>
-  </section>
+  <p class="job" role="status"><strong>{job.label}</strong> Das dauert etwa ein bis drei Minuten.</p>
 {:else if job?.error}
-  <section class="block banner err">{job.error}</section>
+  <p class="job err" role="alert">{job.error}</p>
 {/if}
-{#if planStore.error}<section class="block status err">{planStore.error}</section>{/if}
+{#if planStore.error}<p class="status err">{planStore.error}</p>{/if}
 
 {#if data && !data.macro}
   <section class="block">
-    <h2>Makroplan</h2>
+    <h2>Plan erstellen</h2>
     <p>
-      Claude teilt die Zeit bis zum Wettkampf in Trainingsblöcke und plant danach den ersten Block im Detail.
-      Grundlage sind Ziel, Trainingszeiten und die Strava-Daten der letzten 6 Monate.
+      Claude teilt die Zeit bis zum Wettkampf in Trainingsblöcke und plant danach den ersten Block im Detail. Grundlage
+      sind euer Ziel, eure Trainingstage und die Strava-Daten der letzten sechs Monate.
     </p>
     <label class="field">
-      Anmerkungen (optional)
+      Hinweise für die Planung (optional)
       <textarea bind:value={macroFeedback} placeholder="z. B. Im Januar zwei Wochen Urlaub ohne Laufen"></textarea>
     </label>
-    <button class="primary" disabled={job?.running} onclick={createMacro}>Makroplan erstellen</button>
+    <button class="primary" disabled={job?.running} onclick={createMacro}>Plan erstellen</button>
   </section>
 {/if}
 
 {#if data?.macro}
-  <section class="block">
-    <h2>Strategie</h2>
-    <p class="summary">{data.macro.summary}</p>
-    <p class="muted small">Erstellt {formatDateTime(data.macro.created_at)}</p>
-  </section>
+  <details class="strategy">
+    <summary>
+      <h2>Strategie</h2>
+      <span class="muted">{data.macro.summary.split('. ')[0]}.</span>
+    </summary>
+    <p>{data.macro.summary}</p>
+    <p class="muted small">Erstellt am {formatDateTime(data.macro.created_at)}</p>
+  </details>
 
-  {#each data.blocks as b (b.id)}
-    {@const isCurrent = b.start_date <= today && today <= b.end_date}
-    <section class="block blk" class:current={isCurrent} class:draft={b.status === 'draft'}>
-      <button class="head" onclick={() => (open[b.id] = !open[b.id])} aria-expanded={!!open[b.id]}>
-        <span class="idx num">{b.idx + 1}</span>
-        <span class="name">{b.name}</span>
-        <span class="badge {b.status}">{STATUS[b.status]}</span>
-      </button>
-      <div class="sub num muted">
-        {formatShortDate(b.start_date)} – {formatShortDate(b.end_date)} · {weeksBetween(b.start_date, b.end_date) + 1 > 1
-          ? `${weeksBetween(b.start_date, b.end_date) + 1} Wochen`
-          : '1 Woche'}
-        {#if b.weekly_km_start}· {b.weekly_km_start}–{b.weekly_km_end} km/Woche{/if}
-        {#each b.stats.filter((s) => s.due > 0 && s.athlete_id === app.profile?.id) as st (st.athlete_id)}
-          · erfüllt {st.done}/{st.due}
-        {/each}
-      </div>
+  <ol class="timeline">
+    {#each data.blocks as b (b.id)}
+      {@const isCurrent = b.start_date <= today && today <= b.end_date}
+      {@const mine = b.stats.find((s) => s.athlete_id === app.profile?.id)}
+      <li class="blk {b.status}" class:current={isCurrent} class:past={b.end_date < today}>
+        <span class="node figure">{b.idx + 1}</span>
+        <button class="head" onclick={() => (open[b.id] = !open[b.id])} aria-expanded={!!open[b.id]}>
+          <h3>{b.name}</h3>
+          <span class="dates num">{day(b.start_date)} bis {day(b.end_date)}, {span(b)}</span>
+          <span class="meta">
+            <span class="state">{STATUS[b.status]}</span>
+            {#if b.weekly_km_start}<span class="num">{b.weekly_km_start} bis {b.weekly_km_end} km pro Woche</span>{/if}
+            {#if mine && mine.due > 0}<span class="num">{mine.done} von {mine.due} erfüllt</span>{/if}
+          </span>
+        </button>
 
-      {#if open[b.id]}
-        <p class="focus">{b.focus}</p>
-        <ul class="objectives">
-          {#each b.objectives as o, i (i)}<li>{o}</li>{/each}
-        </ul>
-
-        {#if b.plan_notes}<p class="notes muted">{b.plan_notes}</p>{/if}
-
-        {#each weeks(b) as w (w.label)}
-          <div class="week-head">
-            <h2>{w.label}</h2>
-            <span class="num muted">{w.km.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km gemeinsam</span>
-          </div>
-          {#each w.items as x (x.id)}<SessionCard session={x} />{/each}
-        {/each}
-
-        {#if b.status !== 'active'}
-          <div class="actions">
-            {#if b.status === 'draft'}
-              <button class="primary" disabled={job?.running} onclick={() => planStore.run(() => planApi.confirmBlock(b.id))}>
-                Block übernehmen
-              </button>
+        {#if open[b.id]}
+          <div class="detail">
+            <p class="focus">{b.focus}</p>
+            {#if b.objectives.length}
+              <ul class="objectives">
+                {#each b.objectives as o, i (i)}<li>{o}</li>{/each}
+              </ul>
             {/if}
-            <label class="field">
-              {b.status === 'draft' ? 'Neu planen mit Anmerkung (optional)' : 'Anmerkung (optional)'}
-              <textarea bind:value={blockFeedback[b.id]} placeholder="z. B. Intervalle lieber donnerstags"></textarea>
-            </label>
-            <button disabled={job?.running} onclick={() => generate(b)}>
-              {b.status === 'draft' ? 'Neu planen' : 'Block jetzt planen'}
-            </button>
+            {#if b.plan_notes}
+              <details class="notes">
+                <summary>Begründung</summary>
+                <p>{b.plan_notes}</p>
+              </details>
+            {/if}
+
+            {#each weeks(b) as w (w.label)}
+              <div class="week-head">
+                <h4>{w.label}</h4>
+                <span class="num muted"><span class="figure">{km(w.km)}</span> km gemeinsam</span>
+              </div>
+              <div class="panel">
+                {#each w.items as x (x.id)}<SessionCard session={x} />{/each}
+              </div>
+            {/each}
+
+            {#if b.status !== 'active'}
+              <div class="actions">
+                {#if b.status === 'draft'}
+                  <button class="primary" disabled={job?.running} onclick={() => planStore.run(() => planApi.confirmBlock(b.id))}>
+                    Block übernehmen
+                  </button>
+                {/if}
+                <label class="field">
+                  {b.status === 'draft' ? 'Lieber anders? Hinweis für die neue Planung (optional)' : 'Hinweis für die Planung (optional)'}
+                  <textarea bind:value={blockFeedback[b.id]} placeholder="z. B. Intervalle lieber donnerstags"></textarea>
+                </label>
+                <button disabled={job?.running} onclick={() => generate(b)}>
+                  {b.status === 'draft' ? 'Neu planen' : 'Block jetzt planen'}
+                </button>
+              </div>
+            {/if}
           </div>
         {/if}
-      {/if}
-    </section>
-  {/each}
+      </li>
+    {/each}
+  </ol>
 
-  <details class="block redo">
-    <summary class="muted">Makroplan neu erstellen</summary>
+  <details class="redo">
+    <summary>Plan neu erstellen</summary>
     <p class="muted small">Zum Beispiel nach einer Zieländerung. Bestätigte Blöcke bleiben erhalten.</p>
     <label class="field">
-      Anmerkungen (optional)
+      Hinweise für die Planung (optional)
       <textarea bind:value={macroFeedback}></textarea>
     </label>
-    <button disabled={job?.running} onclick={createMacro}>Neu erstellen</button>
+    <button disabled={job?.running} onclick={createMacro}>Plan neu erstellen</button>
   </details>
 {/if}
 
 <style>
-  .banner { display: grid; gap: 2px; border-left: 3px solid var(--accent); }
-  .banner.err { border-left-color: var(--bad); color: var(--bad); }
-  .summary { margin: 0 0 6px; }
-  .small { font-size: 0.8rem; margin: 0; }
-  .blk.current { border-left: 3px solid var(--accent); }
-  .blk.draft { border-left: 3px solid var(--warn); }
+  .job {
+    padding: 10px 14px;
+    border-radius: var(--r-md);
+    border: 2px solid var(--line);
+    font-size: var(--t-sm);
+  }
+  .job strong { margin-right: 6px; }
+  .job.err { border-color: var(--bad); color: var(--bad); }
+  .small { font-size: var(--t-xs); }
+
+  .strategy { margin-bottom: 24px; }
+  .strategy summary { list-style: none; cursor: pointer; }
+  .strategy summary::-webkit-details-marker { display: none; }
+  .strategy summary h2 { margin-bottom: 4px; }
+  .strategy summary .muted { font-size: var(--t-sm); display: block; }
+  .strategy summary .muted::after { content: ' Weiterlesen'; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .strategy[open] summary .muted { display: none; }
+  .strategy p { max-width: 68ch; }
+
+  /* Zeitleiste der Blöcke: Reihenfolge ist Inhalt, daher nummeriert */
+  .timeline { list-style: none; margin: 0 0 24px; padding: 0; }
+  .blk { position: relative; padding: 0 0 22px 44px; }
+  .blk::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 30px;
+    bottom: 0;
+    width: 2px;
+    background: var(--line);
+  }
+  .blk:last-child::before { display: none; }
+  .node {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: var(--t-md);
+    background: var(--surface);
+    color: var(--muted);
+    border: 2px solid var(--line);
+  }
+  .blk.active .node { border-color: var(--text); color: var(--text); }
+  .blk.past .node { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .blk.current .node { background: var(--bib); color: var(--bib-ink); border-color: var(--bib); }
+  .blk.draft .node { border-color: var(--warn); color: var(--warn); }
+
   .head {
     all: unset;
-    display: flex;
-    gap: 10px;
-    align-items: baseline;
+    display: grid;
+    gap: 2px;
     width: 100%;
     cursor: pointer;
+    padding-top: 3px;
   }
-  .idx { color: var(--muted); width: 1.2em; }
-  .name { flex: 1; font-weight: 600; }
-  .badge {
-    font-size: 0.72rem;
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    padding: 1px 5px;
-    color: var(--muted);
-  }
-  .badge.active { color: var(--ok); border-color: var(--ok); }
-  .badge.draft { color: var(--warn); border-color: var(--warn); }
-  .sub { font-size: 0.82rem; margin: 2px 0 0 calc(1.2em + 10px); }
-  .focus { margin: 10px 0 4px; }
-  .objectives { margin: 0 0 8px; padding-left: 20px; font-size: 0.9rem; }
-  .notes { font-size: 0.88rem; }
-  .week-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-top: 12px;
-    font-size: 0.82rem;
-  }
-  .week-head h2 { margin: 0 0 4px; }
-  .actions { margin-top: 12px; display: grid; gap: 8px; justify-items: start; }
+  .head:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+  .head h3 { font-size: var(--t-lg); }
+  .dates { font-size: var(--t-sm); color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--t-xs); color: var(--muted); }
+  .blk.draft .state { color: var(--warn); font-weight: 600; }
+  .blk.active .state { color: var(--text); }
+
+  .detail { margin-top: 12px; }
+  .focus { font-weight: 500; }
+  .objectives { margin: 0 0 10px; padding-left: 18px; font-size: var(--t-sm); display: grid; gap: 2px; }
+  .notes { font-size: var(--t-sm); margin-bottom: 8px; }
+  .notes summary { cursor: pointer; color: var(--muted); }
+  .notes p { margin-top: 6px; color: var(--muted); max-width: 68ch; }
+
+  .week-head { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 6px; }
+  h4 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: var(--t-md); }
+  .week-head .figure { font-size: var(--t-md); color: var(--text); }
+  .week-head .muted { font-size: var(--t-xs); }
+
+  .actions { margin-top: 16px; display: grid; gap: 10px; justify-items: start; }
   .actions .field { width: 100%; margin: 0; }
-  .redo summary { cursor: pointer; }
-  .redo[open] summary { margin-bottom: 10px; }
+
+  .redo { margin-bottom: 24px; font-size: var(--t-sm); }
+  .redo summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 </style>

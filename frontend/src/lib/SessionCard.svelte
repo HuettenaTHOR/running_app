@@ -1,8 +1,8 @@
 <script lang="ts">
   import { plan as planApi, type Candidate, type PlannedSession, type Target } from './api';
-  import { formatDuration, formatShortDate, KIND_LABELS, paceText, todayIso } from './format';
+  import { formatDuration, KIND_LABELS, paceText, todayIso } from './format';
+  import PersonMark from './PersonMark.svelte';
   import { planStore } from './plan.svelte';
-  import ResultBadge from './ResultBadge.svelte';
   import { app } from './state.svelte';
 
   let { session, showDate = true }: { session: PlannedSession; showDate?: boolean } = $props();
@@ -12,48 +12,27 @@
   const soloName = $derived(
     session.athlete_id === null ? null : app.athletes.find((a) => a.id === session.athlete_id)?.name,
   );
-  const isPastOrToday = $derived(session.date <= todayIso());
+  const today = todayIso();
+  const isToday = $derived(session.date === today);
+  const isPastOrToday = $derived(session.date <= today);
+  const indexOf = (id: number) => app.athletes.findIndex((a) => a.id === id);
   const nameOf = (id: number) => app.athletes.find((a) => a.id === id)?.name ?? '';
 
-  const volume = $derived(
-    [session.distance_km ? `${session.distance_km.toLocaleString('de-DE')} km` : null, session.duration_min ? `${session.duration_min} min` : null]
-      .filter(Boolean)
-      .join(' · '),
-  );
+  const d = $derived(new Date(`${session.date}T00:00:00`));
+  const weekday = $derived(d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', ''));
+  const km = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
-  function hrText(min: number | null, max: number | null) {
-    if (min && max) return `HF ${min}–${max}`;
-    if (max) return `HF ≤ ${max}`;
-    if (min) return `HF ≥ ${min}`;
+  function hrText(t: Target) {
+    if (t.hr_min && t.hr_max) return `${t.hr_min}–${t.hr_max}`;
+    if (t.hr_max) return `bis ${t.hr_max}`;
+    if (t.hr_min) return `ab ${t.hr_min}`;
     return null;
   }
-
-  function targetLine(t: Target) {
-    const parts = [hrText(t.hr_min, t.hr_max)];
-    if (t.pace_fast_s_km && t.pace_slow_s_km) {
-      parts.push(`${paceText(t.pace_fast_s_km)}–${paceText(t.pace_slow_s_km)} /km`);
-    } else if (t.pace_fast_s_km || t.pace_slow_s_km) {
-      parts.push(`${paceText((t.pace_fast_s_km ?? t.pace_slow_s_km)!)} /km`);
-    }
-    return parts.filter(Boolean).join(' · ') || null;
-  }
-
-  function actualLine(t: Target) {
-    const r = t.result;
-    if (!r.distance_km || !r.moving_time_s) return null;
-    const parts = [
-      `${r.distance_km.toLocaleString('de-DE')} km`,
-      formatDuration(r.moving_time_s),
-      `${paceText(r.moving_time_s / r.distance_km)} /km`,
-    ];
-    if (r.average_hr) parts.push(`Ø ${Math.round(r.average_hr)} bpm`);
-    return parts.join(' · ');
-  }
-
-  function stepText(st: PlannedSession['steps'][number]) {
-    return [st.distance_km ? `${st.distance_km.toLocaleString('de-DE')} km` : null, st.duration_min ? `${st.duration_min} min` : null]
-      .filter(Boolean)
-      .join(' / ');
+  function paceRange(t: Target) {
+    if (!t.pace_fast_s_km && !t.pace_slow_s_km) return null;
+    const f = t.pace_fast_s_km ?? t.pace_slow_s_km!;
+    const s = t.pace_slow_s_km ?? t.pace_fast_s_km!;
+    return f === s ? paceText(f) : `${paceText(f)}–${paceText(s)}`;
   }
 
   // Verschieben innerhalb des Blocks
@@ -91,173 +70,206 @@
     candidates = await planApi.candidates(session.id, mine!.athlete_id);
   }
 
-  function candidateLabel(c: Candidate) {
-    const d = new Date(c.start_date_local);
-    return `${d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · ${c.distance_km.toLocaleString('de-DE')} km · ${c.name}`;
+  function candidateDay(c: Candidate) {
+    const x = new Date(c.start_date_local);
+    return `${x.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}, ${x.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
   }
+
+  const STATUS_TEXT = { planned: 'Geplant', done: 'Erfüllt', partial: 'Teilweise', missed: 'Verpasst', skipped: 'Ausgelassen' };
 </script>
 
-<details class="session" class:test={session.is_test || session.kind === 'race'} class:foreign={soloName && !mine}>
+<details class="session" class:today={isToday} class:key={session.is_test || session.kind === 'race'} class:foreign={soloName && !mine}>
   <summary>
-    {#if showDate}<span class="date num">{formatShortDate(session.date)}</span>{/if}
-    <span class="title">
-      {session.title}
-      {#if soloName}<span class="tag">Solo {soloName}</span>{/if}
+    {#if showDate}
+      <span class="date">
+        <span class="wd">{weekday}</span>
+        <span class="figure dn">{d.getDate()}</span>
+      </span>
+    {/if}
+    <span class="what">
+      <span class="title">{session.title}</span>
+      <span class="sub">
+        {#if session.hr_zone}<i class="zone" style="background: var(--z{session.hr_zone})"></i>Z{session.hr_zone}{/if}
+        <span>{KIND_LABELS[session.kind] ?? session.kind}</span>
+        {#if soloName}<span>nur {soloName}</span>{/if}
+      </span>
     </span>
-    <span class="meta num">
-      {#if mine && mine.result.status !== 'planned'}
-        <ResultBadge status={mine.result.status} />
-      {:else}
-        {#if session.hr_zone}<i class="zone" style="background: var(--z{session.hr_zone})">Z{session.hr_zone}</i>{/if}
-        {volume}
-      {/if}
+    <span class="right">
+      <span class="vol">
+        {#if session.distance_km}<span class="figure">{km(session.distance_km)}</span><small>km</small>
+        {:else if session.duration_min}<span class="figure">{session.duration_min}</span><small>min</small>{/if}
+      </span>
+      <span class="marks">
+        {#each session.targets as t (t.athlete_id)}
+          <PersonMark status={t.result.status} color="var(--series-{indexOf(t.athlete_id) + 1})" name={nameOf(t.athlete_id)} />
+        {/each}
+      </span>
     </span>
   </summary>
+
   <div class="body">
-    <p class="muted kind">
-      {KIND_LABELS[session.kind] ?? session.kind}
-      {#if mine && mine.result.status !== 'planned'}· Soll {volume}{/if}
-    </p>
     {#if session.description}<p>{session.description}</p>{/if}
-    {#if mine && targetLine(mine)}<p class="target num">{app.profile?.name}: {targetLine(mine)}</p>{/if}
+
+    {#if mine && (hrText(mine) || paceRange(mine) || (session.distance_km && session.duration_min))}
+      <dl class="facts">
+        {#if hrText(mine)}<div><dt>Puls {app.profile?.name}</dt><dd class="num">{hrText(mine)}</dd></div>{/if}
+        {#if paceRange(mine)}<div><dt>Pace /km</dt><dd class="num">{paceRange(mine)}</dd></div>{/if}
+        {#if session.distance_km && session.duration_min}<div><dt>Dauer</dt><dd class="num">{session.duration_min} min</dd></div>{/if}
+      </dl>
+    {/if}
     {#if mine?.note}<p class="muted">{mine.note}</p>{/if}
+
     {#if session.steps.length > 1}
       <ol class="steps">
         {#each session.steps as st, i (i)}
           <li>
-            {#if st.hr_zone}<i class="zone" style="background: var(--z{st.hr_zone})">Z{st.hr_zone}</i>{/if}
-            <span>{st.label}</span>
-            <span class="num muted">{stepText(st)}</span>
+            <span>{#if st.hr_zone}<i class="zone" style="background: var(--z{st.hr_zone})"></i>{/if}{st.label}</span>
+            <span class="num muted">
+              {#if st.distance_km}{km(st.distance_km)} km{/if}
+              {#if st.distance_km && st.duration_min}/{/if}
+              {#if st.duration_min}{st.duration_min} min{/if}
+            </span>
           </li>
         {/each}
       </ol>
     {/if}
 
-    {#if block}
-      <div class="move">
-        {#if moving}
-          <label class="row">
-            <span class="muted small">Neuer Tag</span>
-            <input
-              type="date"
-              value={session.date}
-              min={block.start_date}
-              max={block.end_date}
-              onchange={(e) => moveTo(e.currentTarget.value)}
-            />
-            <button onclick={() => (moving = false)}>Abbrechen</button>
-          </label>
-        {:else}
-          <button class="link" onclick={() => (moving = true)}>Verschieben</button>
+    {#if isPastOrToday && mine && mine.result.status !== 'planned'}
+      <div class="ist">
+        <h4>{STATUS_TEXT[mine.result.status]}{mine.result.manual ? ', von Hand gesetzt' : ''}</h4>
+        {#if mine.result.distance_km && mine.result.moving_time_s}
+          <dl class="facts">
+            <div><dt>Gelaufen</dt><dd class="num">{km(mine.result.distance_km)} km</dd></div>
+            <div><dt>Zeit</dt><dd class="num">{formatDuration(mine.result.moving_time_s)}</dd></div>
+            <div><dt>Pace /km</dt><dd class="num">{paceText(mine.result.moving_time_s / mine.result.distance_km)}</dd></div>
+            {#if mine.result.average_hr}<div><dt>Ø Puls</dt><dd class="num">{Math.round(mine.result.average_hr)}</dd></div>{/if}
+            {#if mine.result.volume_pct !== null}<div><dt>Umfang</dt><dd class="num">{mine.result.volume_pct} %</dd></div>{/if}
+            {#if mine.result.quality_pct !== null}<div><dt>{mine.result.quality_label}</dt><dd class="num">{mine.result.quality_pct} %</dd></div>{/if}
+          </dl>
+        {:else if mine.result.status === 'missed'}
+          <p class="muted">Kein Lauf an diesem Tag gefunden.</p>
         {/if}
-        {#if moveError}<p class="status err">{moveError}</p>{/if}
       </div>
     {/if}
 
-    {#if isPastOrToday && mine}
-      <div class="ist">
-        <h4>Ist {app.profile?.name}</h4>
-        {#if actualLine(mine)}<p class="num">{actualLine(mine)}</p>{/if}
-        {#if mine.result.volume_pct !== null || mine.result.quality_pct !== null}
-          <p class="num muted">
-            {#if mine.result.volume_pct !== null}Umfang {mine.result.volume_pct} %{/if}
-            {#if mine.result.quality_pct !== null}· {mine.result.quality_label} {mine.result.quality_pct} %{/if}
-          </p>
-        {/if}
-        {#if mine.result.status === 'missed'}<p class="muted">Kein passender Lauf gefunden.</p>{/if}
-        {#if mine.result.manual}<p class="muted small">Manuell gesetzt.</p>{/if}
+    {#each others as o (o.athlete_id)}
+      {#if o.result.status !== 'planned'}
+        <p class="other">
+          <PersonMark status={o.result.status} color="var(--series-{indexOf(o.athlete_id) + 1})" name={nameOf(o.athlete_id)} />
+          {nameOf(o.athlete_id)}: {STATUS_TEXT[o.result.status].toLowerCase()}{#if o.result.distance_km}, {km(o.result.distance_km)} km{/if}
+        </p>
+      {/if}
+    {/each}
 
-        <div class="row actions">
-          {#if mine.result.status !== 'skipped'}
-            <button disabled={busy} onclick={() => act(() => planApi.setResult(session.id, mine!.athlete_id, { skipped: true }))}>
-              Ausgelassen
-            </button>
-          {/if}
-          <button disabled={busy} onclick={loadCandidates}>Lauf zuordnen</button>
-          {#if mine.result.manual}
-            <button disabled={busy} onclick={() => act(() => planApi.resetResult(session.id, mine!.athlete_id))}>Automatisch</button>
-          {/if}
-        </div>
-        {#if candidates}
-          {#if candidates.length}
-            <ul class="cands">
-              {#each candidates as c (c.id)}
-                <li>
-                  <button
-                    disabled={busy || c.id === mine.result.activity_id}
-                    onclick={() => act(() => planApi.setResult(session.id, mine!.athlete_id, { activity_id: c.id }))}
-                  >
-                    {candidateLabel(c)}
-                  </button>
-                </li>
-              {/each}
-            </ul>
-          {:else}
-            <p class="muted small">Keine Läufe ±3 Tage um den Termin.</p>
-          {/if}
+    <div class="actions">
+      {#if block && !moving}<button class="link" onclick={() => (moving = true)}>Verschieben</button>{/if}
+      {#if isPastOrToday && mine}
+        <button class="link" disabled={busy} onclick={loadCandidates}>Lauf zuordnen</button>
+        {#if mine.result.status !== 'skipped'}
+          <button class="link" disabled={busy} onclick={() => act(() => planApi.setResult(session.id, mine!.athlete_id, { skipped: true }))}>
+            Als ausgelassen markieren
+          </button>
         {/if}
-      </div>
-      {#each others as o (o.athlete_id)}
-        {#if o.result.status !== 'planned'}
-          <p class="other num"><ResultBadge status={o.result.status} label={nameOf(o.athlete_id)} /> {actualLine(o) ?? ''}</p>
+        {#if mine.result.manual}
+          <button class="link" disabled={busy} onclick={() => act(() => planApi.resetResult(session.id, mine!.athlete_id))}>
+            Automatisch zuordnen
+          </button>
         {/if}
-      {/each}
+      {/if}
+    </div>
+
+    {#if moving && block}
+      <label class="move">
+        <span>Neuer Tag</span>
+        <input type="date" value={session.date} min={block.start_date} max={block.end_date} onchange={(e) => moveTo(e.currentTarget.value)} />
+        <button onclick={() => (moving = false)}>Abbrechen</button>
+      </label>
+    {/if}
+    {#if moveError}<p class="status err">{moveError}</p>{/if}
+
+    {#if candidates}
+      {#if candidates.length}
+        <ul class="cands">
+          {#each candidates as c (c.id)}
+            <li>
+              <button
+                disabled={busy || c.id === mine?.result.activity_id}
+                onclick={() => act(() => planApi.setResult(session.id, mine!.athlete_id, { activity_id: c.id }))}
+              >
+                <span class="num">{candidateDay(c)}</span>
+                <span class="num">{km(c.distance_km)} km</span>
+                <span class="muted">{c.name}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="muted small">Keine Läufe drei Tage vor oder nach dem Termin.</p>
+      {/if}
     {/if}
   </div>
 </details>
 
 <style>
-  .session { border-top: 1px solid var(--line); }
+  .session { border-bottom: 1px solid var(--line); }
+  .session:last-child { border-bottom: none; }
   summary {
     display: grid;
     grid-template-columns: auto 1fr auto;
-    gap: 8px;
-    align-items: baseline;
-    padding: 8px 0;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 0;
     cursor: pointer;
     list-style: none;
   }
   summary::-webkit-details-marker { display: none; }
-  .date { font-size: 0.85rem; color: var(--muted); width: 5.2em; }
-  .title { min-width: 0; }
-  .test .title { font-weight: 600; }
-  .foreign { opacity: 0.6; }
-  .tag {
-    font-size: 0.72rem;
-    color: var(--muted);
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    padding: 0 4px;
-    margin-left: 4px;
-    white-space: nowrap;
+  .foreign summary { opacity: 0.55; }
+
+  .date { display: grid; justify-items: center; width: 2.4rem; line-height: 1; }
+  .wd { font-size: var(--t-xs); color: var(--muted); }
+  .dn { font-size: var(--t-xl); }
+  .today .date { color: var(--text); }
+  .today .dn { box-shadow: inset 0 -5px 0 var(--bib); }
+
+  .what { display: grid; gap: 2px; min-width: 0; }
+  .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .key .title { font-weight: 700; }
+  .sub { display: flex; gap: 10px; align-items: center; font-size: var(--t-xs); color: var(--muted); flex-wrap: wrap; }
+  .zone { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  .right { display: grid; justify-items: end; gap: 5px; }
+  .vol .figure { font-size: var(--t-lg); }
+  .vol small { font-size: var(--t-xs); color: var(--muted); margin-left: 2px; }
+  .marks { display: flex; gap: 4px; }
+
+  .body { padding: 0 0 14px calc(2.4rem + 12px); font-size: var(--t-sm); }
+  .body p { margin: 0 0 8px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 10px; }
+  .facts dt { font-size: var(--t-xs); color: var(--muted); }
+  .facts dd { margin: 0; font-weight: 600; font-size: var(--t-base); }
+  .steps { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 3px; }
+  .steps li { padding-left: 2px; }
+  .steps li > span + span { margin-left: 8px; }
+  .ist { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+  h4 { margin: 0 0 6px; font-size: var(--t-sm); }
+  .other { display: flex; gap: 8px; align-items: center; color: var(--muted); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
+  button.link {
+    border: none;
+    padding: 4px 0;
+    background: none;
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--faint);
+    font-size: var(--t-sm);
   }
-  .meta { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
-  .zone {
-    font-style: normal;
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #fff;
-    border-radius: 3px;
-    padding: 1px 4px;
-    margin-right: 4px;
-  }
-  .body { padding: 0 0 10px; font-size: 0.9rem; }
-  .body p { margin: 4px 0; }
-  .kind { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
-  .target { font-weight: 600; }
-  .steps { margin: 6px 0 0; padding-left: 20px; }
-  .steps li { margin: 2px 0; }
-  .steps li span + span { margin-left: 6px; }
-  .ist { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
-  h4 { margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); font-weight: 500; }
-  .actions { margin-top: 8px; flex-wrap: wrap; }
-  .actions button { font-size: 0.82rem; padding: 5px 9px; }
-  .cands { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; }
-  .cands button { width: 100%; text-align: left; font-size: 0.82rem; }
-  .small { font-size: 0.8rem; }
-  .other { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
-  .move { margin-top: 8px; }
-  .move input { padding: 4px 6px; }
-  .move button { font-size: 0.82rem; padding: 4px 9px; }
-  button.link { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
+  .move { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); }
+  .move input { padding: 6px 8px; }
+  .move button { padding: 6px 10px; font-size: var(--t-sm); }
+  .cands { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+  .cands button { width: 100%; display: grid; grid-template-columns: auto auto 1fr; gap: 12px; text-align: left; font-size: var(--t-sm); }
+  .cands .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font-size: var(--t-xs); }
 </style>

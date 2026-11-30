@@ -1,43 +1,86 @@
+
+/*
+  Gestaltung: Trainingsbuch mit einer Startnummer als einzigem lauten Element.
+  Kühles Grau als Grund, Tinte statt Schwarz, Startnummer-Gelb nur für "heute".
+  Personen- und Zonenfarben sind Datenfarben, keine Dekoration.
+*/
 :root {
-  --bg: #f6f6f4;
+  --bg: #e9edef;
   --surface: #ffffff;
-  --line: #e2e2de;
-  --text: #1b1c1f;
-  --muted: #6b6d72;
-  --accent: #2f6fad;
-  --ok: #2e7d4f;
-  --warn: #b7791f;
-  --bad: #b23b3b;
-  /* Zonenfarben (Z1–Z5) */
-  --z1: #8a9bb0;
-  --z2: #3f8f5f;
-  --z3: #c9a227;
-  --z4: #d9762b;
-  --z5: #c23b3b;
-  /* Personen in Diagrammen (validiert: CVD- und Kontrastprüfung) */
+  --surface-2: #f3f5f6;
+  --text: #17222c;
+  --muted: #58636e;
+  --faint: #8b959e;
+  --line: #d3d9de;
+  --accent: #17222c; /* Aktionen sind Tinte */
+  --on-accent: #ffffff;
+  --focus: #1f6fd1;
+
+  --bib: #f4d03f;
+  --bib-ink: #17222c;
+
+  --ok: #2c7a4b;
+  --warn: #9a6410;
+  --bad: #b2383b;
+
+  /* Herzfrequenz-Zonen */
+  --z1: #8a9fb2;
+  --z2: #3a9466;
+  --z3: #d9a520;
+  --z4: #d4602a;
+  --z5: #b02a55;
+
+  /* Personen in Diagrammen und Markierungen (CVD-/Kontrastgeprüft) */
   --series-1: #257de0;
   --series-2: #f47230;
 
-  --radius: 6px;
-  --pad: 14px;
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --font-text: 'Public Sans Variable', system-ui, -apple-system, sans-serif;
+
+  /* Typo-Skala, Verhältnis 1,25 */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-md: 1.25rem;
+  --t-lg: 1.5625rem;
+  --t-xl: 1.953rem;
+  --t-xxl: 2.441rem;
+
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 14px;
+  --radius: var(--r-md);
+  --pad: 16px;
+
+  color-scheme: light;
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.45;
   -webkit-text-size-adjust: 100%;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #16171a;
-    --surface: #1e1f23;
-    --line: #2e3035;
-    --text: #e8e8e4;
-    --muted: #9a9ca2;
-    --accent: #6aa4dc;
-    --ok: #5cb27f;
-    --warn: #d9a54a;
-    --bad: #e06a6a;
+    color-scheme: dark;
+    --bg: #11171c;
+    --surface: #19212a;
+    --surface-2: #1f2832;
+    --text: #e4e9ed;
+    --muted: #97a3ae;
+    --faint: #6b7783;
+    --line: #2a343e;
+    --accent: #e4e9ed;
+    --on-accent: #11171c;
+    --focus: #6aa7f0;
+    --bib: #e8c534;
+    --ok: #5cb882;
+    --warn: #e0a547;
+    --bad: #e46d6f;
+    --z1: #8fa4b8;
+    --z2: #45ad78;
+    --z3: #e3b43a;
+    --z4: #e47440;
+    --z5: #d0507a;
     --series-1: #338ced;
     --series-2: #e76624;
   }
@@ -51,31 +94,45 @@ html, body {
   color: var(--text);
 }
 
-h1, h2, h3 { margin: 0; font-weight: 600; }
-h2 {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  margin: 0 0 8px;
+/* Überschriften: schmale Display-Schrift, normale Schreibweise */
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
 }
+h1 { font-size: var(--t-xl); }
+h2 { font-size: var(--t-lg); margin-bottom: 10px; }
+h3 { font-size: var(--t-md); }
+
+p { margin: 0 0 8px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 
 .num { font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
+.figure { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 0.9; }
 
-section.block {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: var(--pad);
-  margin-bottom: 12px;
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
-/* Key/Value-Raster */
+/* Abschnitte: kein Kasten um alles; Flächen nur, wo Inhalt zusammengehört */
+section.block {
+  margin: 0 0 28px;
+}
+.panel {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 4px 14px;
+}
+
+/* Kennzahlen als Raster */
 dl.kv {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 16px;
+  gap: 6px 16px;
   margin: 0;
 }
 dl.kv dt { color: var(--muted); }
@@ -84,9 +141,9 @@ dl.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* Formulare */
 label.field {
   display: grid;
-  gap: 4px;
-  margin-bottom: 10px;
-  font-size: 0.85rem;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: var(--t-sm);
   color: var(--muted);
 }
 input, select, textarea, button {
@@ -94,36 +151,40 @@ input, select, textarea, button {
   color: var(--text);
 }
 input, select, textarea {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 7px 8px;
-  min-width: 0;
-}
-input:focus, select:focus, textarea:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-textarea { resize: vertical; min-height: 70px; }
-
-button {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 7px 12px;
-  cursor: pointer;
+  border-radius: var(--r-sm);
+  padding: 9px 10px;
+  min-width: 0;
 }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+textarea { resize: vertical; min-height: 76px; line-height: 1.4; }
+
+button {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 9px 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
+  font-weight: 600;
 }
-button:disabled { opacity: 0.5; cursor: default; }
+button.primary:hover:not(:disabled) { opacity: 0.9; }
+button:disabled { opacity: 0.45; cursor: default; }
 
-.row { display: flex; gap: 8px; align-items: center; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; }
 
-.status { font-size: 0.85rem; }
+.status { font-size: var(--t-sm); }
 .status.ok { color: var(--ok); }
 .status.err { color: var(--bad); }
 
@@ -134,7 +195,11 @@ table.grid {
 }
 table.grid th, table.grid td {
   text-align: left;
-  padding: 6px 4px;
+  padding: 7px 4px;
   border-bottom: 1px solid var(--line);
 }
-table.grid th { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+table.grid th { font-size: var(--t-xs); color: var(--muted); font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
